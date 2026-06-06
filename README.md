@@ -15,7 +15,7 @@
 
 ### 🚀 Current project
 
-**[Pramāṇa](https://github.com/MysoreSparrow/pramaana)** — An open-source agentic RAG system built with Gemma 4, BGE-M3, LangGraph, Qdrant, Langfuse, and RAGAS.  
+**[Pramāṇa]([https://github.com/MysoreSparrow/pramaana](https://github.com/MysoreSparrow))** — An open-source agentic RAG system built with Gemma 4, BGE-M3, LangGraph, Qdrant, Langfuse, and RAGAS.  
 *Modernised from production architecture at Unilever R&D.*
 
 ---

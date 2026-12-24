@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BhaasheKali (ಭಾಷೆಕಲಿ) — project mock-up</title>
+<style>
+  :root { --r: 14px; --font: "Segoe UI", system-ui, -apple-system, "Noto Sans", "Noto Sans Kannada", sans-serif; }
+  /* Three moods: one structure, three looks */
+  body[data-mood="lac"]    { --bg:#eef4f7; --card:#ffffff; --ink:#15303d; --mute:#5c7482; --acc:#1f6f8b; --acc2:#d7ebf2; --line:#cfdfe6; --ok:#1f7a4d; --warn:#9a6a00; --bad:#b0392f; --rad:12px; --fs:16px; }
+  body[data-mood="soir"]   { --bg:#2a2230; --card:#382d40; --ink:#f4e9dc; --mute:#c2b0b9; --acc:#e8a45c; --acc2:#4a3a52; --line:#54445c; --ok:#8fd19e; --warn:#f0c46a; --bad:#f08a80; --rad:14px; --fs:16px; }
+  body[data-mood="jardin"] { --bg:#f1f8e8; --card:#ffffff; --ink:#2b3a1f; --mute:#5f7350; --acc:#4c9a2a; --acc2:#dff0cc; --line:#cfe4b6; --ok:#2f8a3c; --warn:#a56a00; --bad:#c0442f; --rad:24px; --fs:19px; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:var(--font); background:var(--bg); color:var(--ink); font-size:var(--fs); line-height:1.5; transition:background .25s,color .25s; }
+  header.top { background:var(--card); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  .brand { font-weight:700; font-size:1.15em; } .brand small { font-weight:400; color:var(--mute); margin-left:8px; }
+  .moods { display:flex; gap:6px; align-items:center; flex-wrap:wrap; } .moods span.lbl { color:var(--mute); font-size:.85em; margin-right:4px; }
+  button, .btn { font:inherit; cursor:pointer; border-radius:var(--rad); border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 14px; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+  body[data-mood="soir"] button.primary { color:#2a2230; }
+  button.on { background:var(--acc2); border-color:var(--acc); font-weight:600; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  nav.tabs { display:flex; gap:4px; flex-wrap:wrap; padding:10px 20px 0; max-width:1100px; margin:0 auto; }
+  nav.tabs button { border-bottom-left-radius:0; border-bottom-right-radius:0; border-bottom:none; }
+  main { max-width:1100px; margin:0 auto; padding:16px 20px 60px; }
+  .panel { display:none; } .panel.show { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--rad); padding:18px 20px; margin:0 0 16px; }
+  h1,h2,h3 { margin:.2em 0 .5em; line-height:1.25; } h1 { font-size:1.6em; } h2 { font-size:1.3em; } h3 { font-size:1.08em; }
+  p { margin:.4em 0 .8em; } .mute { color:var(--mute); } .small { font-size:.88em; }
+  .grid { display:grid; gap:16px; } .g2 { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); } .g3 { grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); }
+  .chip { display:inline-block; padding:2px 10px; border-radius:99px; font-size:.78em; border:1px solid var(--line); background:var(--acc2); margin:2px 4px 2px 0; }
+  .chip.ok { color:var(--ok); border-color:var(--ok); background:transparent; } .chip.warn { color:var(--warn); border-color:var(--warn); background:transparent; } .chip.bad { color:var(--bad); border-color:var(--bad); background:transparent; }
+  .banner { border-left:5px solid var(--warn); background:var(--card); border-radius:8px; padding:12px 16px; margin:0 0 16px; border:1px solid var(--line); border-left:5px solid var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:.92em; } th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; } th { color:var(--mute); font-weight:600; }
+  input[type=text], textarea { font:inherit; width:100%; padding:10px 12px; border-radius:var(--rad); border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .fr { font-size:1.15em; padding:10px 14px; background:var(--acc2); border-radius:var(--rad); margin:8px 0; }
+  .help { border:1px dashed var(--line); border-radius:var(--rad); padding:8px 12px; margin:8px 0; font-size:.92em; }
+  .locked { color:var(--mute); font-style:italic; }
+  .fb { border-radius:var(--rad); padding:10px 14px; margin:10px 0; border:1px solid var(--line); }
+  .fb.correct { border-color:var(--ok); } .fb.incorrect { border-color:var(--bad); } .fb.uncertain,.fb.partial { border-color:var(--warn); }
+  .fb b.h { display:block; } .stepbar { display:flex; gap:6px; margin-bottom:10px; } .stepbar i { flex:1; height:6px; border-radius:6px; background:var(--line); } .stepbar i.done { background:var(--acc); } .stepbar i.cur { background:var(--acc2); outline:2px solid var(--acc); }
+  .levels { display:flex; flex-direction:column; gap:8px; } .lv { display:flex; align-items:center; gap:10px; } .lv .dot { width:16px; height:16px; border-radius:50%; border:2px solid var(--acc); } .lv.f .dot { background:var(--acc); }
+  .arch { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; } .arch div { border:1px solid var(--line); border-radius:var(--rad); padding:10px; background:var(--card); font-size:.88em; } .arch div b { display:block; }
+  .arch .built { border-color:var(--ok); } .arch .planned { border-style:dashed; color:var(--mute); }
+  .phone { max-width:340px; margin:0 auto; border:8px solid var(--ink); border-radius:34px; padding:14px; background:var(--bg); }
+  footer { text-align:center; color:var(--mute); font-size:.82em; padding:20px; }
+  @media print { header.top, nav.tabs { display:none; } .panel { display:block !important; page-break-after:always; } }
+</style>
+</head>
+<body data-mood="lac">
+
+<header class="top">
+  <div class="brand">ಭಾಷೆಕಲಿ BhaasheKali <small>Swiss French, with Kannada help</small></div>
+  <div class="moods"><span class="lbl">Profile look:</span>
+    <button data-mood="lac" class="on">Lac · adult, independent</button>
+    <button data-mood="soir">Soir · adult, guided</button>
+    <button data-mood="jardin">Jardin · child, play</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs"></nav>
+
+<main>
+
+<!-- ============ OVERVIEW ============ -->
+<section class="panel show" id="p-overview" data-title="Overview">
+  <div class="banner"><b>This is a design mock-up.</b> The screens below show what we plan for the family; they are not the running app yet. The learning rules (grading, hints, answer lock, review schedule) are the real ones from the engine, imitated here in simple script so you can try them. Tutor names and all Kannada help text are placeholders awaiting review.</div>
+  <h1>What BhaasheKali is</h1>
+  <p>A private learning companion for one household in Vaud, Switzerland. It turns a teacher's French lesson into short practice steps, gives hints before answers, schedules revision, and gives Kannada or English help when the learner asks for it. It runs on the family's own laptop. Nothing leaves the house unless the family switches that on.</p>
+  <div class="grid g3">
+    <div class="card"><h3>Learn</h3><p>A confirmed lesson becomes small steps: understand, practise, produce, then use it in a Swiss situation (a régie, a doctor, a school).</p></div>
+    <div class="card"><h3>Review</h3><p>Short revision on a transparent schedule: 1, 3, 7, then 14 days. Seeing the answer first means it comes back sooner.</p></div>
+    <div class="card"><h3>Honest feedback</h3><p>If the app can't tell whether an answer is right, it says so and never counts it as a success.</p></div>
+  </div>
+  <h2>Three household profiles, one structure</h2>
+  <p class="mute">Switch the look at the top of the page. Each profile has its own progress, tutor and rules.</p>
+  <table>
+    <tr><th>Profile</th><th>Look</th><th>What it can do</th><th>What it cannot do</th></tr>
+    <tr><td>Adult, independent</td><td>Lac: calm, light, blue</td><td>Free practice, import own notes, French first with help on request</td><td>—</td></tr>
+    <tr><td>Adult, guided</td><td>Soir: warm, dark, evening</td><td>Lesson companion with high Kannada/English support</td><td>—</td></tr>
+    <tr><td>Child, play</td><td>Jardin: large, round, green</td><td>Prepared lessons and games, about 10 minutes</td><td>No open chat, no importing sources, no recordings kept, parent lock to leave</td></tr>
+  </table>
+  <h2>Rules the app keeps</h2>
+  <div class="grid g2">
+    <div class="card"><ul>
+      <li>Tutors are original AI characters, never a real person's name, face or voice.</li>
+      <li>Answers stay on the server until you ask for them.</li>
+      <li>Pronunciation is never diagnosed from a text transcript alone.</li>
+      <li>Local mode never silently calls a cloud service.</li></ul></div>
+    <div class="card"><ul>
+      <li>No overall percentage: progress is shown as separate levels.</li>
+      <li>Kannada/English help is not counted as "help" against the learner.</li>
+      <li>Profiles are isolated from each other.</li>
+      <li>Secrets, databases and recordings never go into Git.</li></ul></div>
+  </div>
+</section>
+
+<!-- ============ HOME ============ -->
+<section class="panel" id="p-home" data-title="Home">
+  <div id="home"></div>
+</section>
+
+<!-- ============ LIBRARY ============ -->
+<section class="panel" id="p-library" data-title="Library">
+  <h1>Library</h1>
+  <p class="mute">Where lesson sources live. A link alone is only a note: a lesson is built from text you have confirmed.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Add a source</h3>
+      <div class="row"><button class="on">Paste text</button><button>My notes</button><button>Link only</button></div>
+      <p class="small mute">Allowed links: YouTube only, stored as a reference. The app never downloads video.</p>
+      <label class="small">Title</label><input type="text" value="Appointments — teacher's lesson 3" readonly>
+      <label class="small">Where does this text come from?</label>
+      <div class="row"><span class="chip ok">I typed my own notes</span><span class="chip">Creator gave it to me</span><span class="chip">I have permission</span></div>
+      <button class="primary" disabled>Check and confirm text</button>
+    </div>
+    <div class="card">
+      <h3>Appointments — teacher's lesson 3 <span class="chip ok">Ready</span></h3>
+      <p class="small mute">Confirmed version 1 · 2 sentences · checked for spelling and accents</p>
+      <div class="fr">Bonjour, je voudrais prendre rendez-vous. Est-ce que mardi matin est possible ?</div>
+      <div class="row"><span class="chip">1 lesson built</span><span class="chip warn">Kannada help: not yet reviewed</span></div>
+      <p class="small">If you correct the text later, the lesson built from it is marked <b>stale</b> until it is rebuilt.</p>
+    </div>
+  </div>
+  <div class="card"><h3>Source status, in plain words</h3>
+    <div class="row"><span class="chip">Registered</span>→<span class="chip">Needs confirmation</span>→<span class="chip ok">Confirmed</span>→<span class="chip">Building</span>→<span class="chip ok">Ready</span> <span class="chip warn">Needs review</span> <span class="chip bad">Failed</span></div>
+  </div>
+</section>
+
+<!-- ============ LEARN ============ -->
+<section class="panel" id="p-learn" data-title="Learn (try it)">
+  <h1>Learn <span class="chip">interactive</span></h1>
+  <p class="mute">Try the real rules: type a wrong answer, ask for a hint, reveal the answer. Objective: <i>Ask for an appointment and confirm availability.</i></p>
+  <div class="stepbar" id="stepbar"></div>
+  <div class="card" id="learnCard"></div>
+  <div class="row"><button id="learnReset">Start the lesson again</button></div>
+</section>
+
+<!-- ============ REVIEW ============ -->
+<section class="panel" id="p-review" data-title="Review (try it)">
+  <h1>Review <span class="chip">interactive</span></h1>
+  <p class="mute">Three things are due today. Try the open question; it can't be marked automatically, so you judge it yourself.</p>
+  <div class="card" id="reviewCard"></div>
+  <label class="small"><input type="checkbox" id="notDue"> Pretend this wasn't due yet (an early practice doesn't change the schedule)</label>
+  <div class="card" style="margin-top:12px"><h3>How the schedule decides (schedule-v1)</h3>
+    <table>
+      <tr><th>What happened</th><th>Next review</th></tr>
+      <tr><td>Correct on your own, when due</td><td>Moves up: 1 → 3 → 7 → 14 days</td></tr>
+      <tr><td>Correct, but after seeing the answer</td><td>Tomorrow, same level</td></tr>
+      <tr><td>Partly right, or couldn't be marked</td><td>Tomorrow, same level</td></tr>
+      <tr><td>Wrong</td><td>Back to the start, tomorrow</td></tr>
+      <tr><td>Practised early, or retried straight away</td><td>Recorded; schedule unchanged</td></tr>
+    </table>
+    <p class="small mute">Days follow your own calendar in Switzerland, so a clock change never shifts a due day. This is a simple, visible rule, not a proven optimum.</p>
+  </div>
+</section>
+
+<!-- ============ PROGRESS ============ -->
+<section class="panel" id="p-progress" data-title="Progress">
+  <h1>Progress</h1>
+  <p class="mute">Separate levels for each step. Deliberately no overall percentage.</p>
+  <div class="grid g2">
+    <div class="card"><h3>Appointments — lesson 3</h3>
+      <table>
+        <tr><th>Step</th><th>Level</th></tr>
+        <tr><td>1 · What does the speaker want?</td><td><span class="chip ok">Succeeded independently</span></td></tr>
+        <tr><td>3 · Complete the sentence</td><td><span class="chip warn">Succeeded with help</span></td></tr>
+        <tr><td>4 · Ask about Thursday</td><td><span class="chip">Practised</span></td></tr>
+        <tr><td>5 · Régie reply</td><td><span class="chip">Not started</span></td></tr>
+      </table>
+      <p class="small mute">Review items recalled later: 0 of 1 (first review is tomorrow).</p>
+    </div>
+    <div class="card"><h3>The five levels</h3>
+      <div class="levels">
+        <div class="lv f"><span class="dot"></span>Watched or read</div>
+        <div class="lv f"><span class="dot"></span>Practised</div>
+        <div class="lv f"><span class="dot"></span>Succeeded with help</div>
+        <div class="lv"><span class="dot"></span>Succeeded independently</div>
+        <div class="lv"><span class="dot"></span>Recalled later</div>
+      </div>
+      <p class="small mute">"Can't tell" results are never counted as success.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SPEAK (PLANNED) ============ -->
+<section class="panel" id="p-speak" data-title="Speak (planned)">
+  <h1>Speak <span class="chip warn">planned, not built</span></h1>
+  <p class="mute">Needs the speech tools, which are chosen after hardware tests on the family laptop.</p>
+  <div class="grid g2">
+    <div class="card"><h3>"Understood as" check</h3>
+      <p>You say the sentence. The app shows what the computer heard.</p>
+      <div class="fr">I understood: « je voudrais un rendez-vous »</div>
+      <p class="small"><b>What this tells you:</b> this is what the computer understood. It is not a judgement of your pronunciation. If it heard something different, try again, slowly. A real accent check needs a person.</p>
+      <div class="row"><button>Listen again</button><button class="primary">Try again</button></div>
+    </div>
+    <div class="card"><h3>Why it is built this way</h3>
+      <p>A speech-to-text transcript can't tell a mispronounced word from a recognition error, so the app never says "your R was wrong" from text alone. It only reports what was understood, and flags when it is unsure.</p>
+      <p class="small mute">Voice conversation with a live model (for example a cloud voice model) is being evaluated as an optional extra. Not decided; family consent and privacy settings come first.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PARENT / SETTINGS ============ -->
+<section class="panel" id="p-settings" data-title="Settings & safety">
+  <h1>Settings &amp; safety</h1>
+  <div class="grid g2">
+    <div class="card"><h3>Privacy mode</h3>
+      <div class="row"><button class="on">Local only</button><button>Hybrid (cloud allowed, named)</button></div>
+      <p class="small mute">Local means no cloud service is ever contacted. Hybrid lets you switch on a named cloud service for one adult profile, with a spend cap. The child profile stays local.</p>
+      <h3>Recordings</h3><p class="small">Deleted after 24 hours by default. Keeping them longer needs a separate, deliberate opt-in. Never kept on the child profile.</p></div>
+    <div class="card"><h3>Where the app listens</h3>
+      <p>Only on this laptop (127.0.0.1). To use it from an iPad at home it must sit behind a trusted secure (HTTPS) address; the iPad microphone needs that.</p>
+      <h3>Parent lock</h3><p class="small">Leaving the child's play screen asks for a parent code.</p>
+      <h3>Error messages</h3><p class="small">Always plain words, never technical detail: "The tutor took too long to answer. Please try again."</p></div>
+  </div>
+  <div class="card"><h3>Tutor characters (names are placeholders)</h3>
+    <div class="grid g3">
+      <div><b>Prakash Sir</b><br><span class="small mute">Patient teacher, guided mode</span></div>
+      <div><b>Meera</b><br><span class="small mute">Friendly coach, independent mode</span></div>
+      <div><b>Gubbi</b><br><span class="small mute">Little sparrow, child play mode</span></div>
+    </div>
+    <p class="small mute">Original characters only: no real person's name, face or voice. A well-known historical figure could appear only as a clearly labelled "AI portrayal" costume, after an eligibility check.</p>
+  </div>
+</section>
+
+<!-- ============ STATUS ============ -->
+<section class="panel" id="p-status" data-title="Project status">
+  <h1>Where the project stands</h1>
+  <div class="banner"><b>Honest summary.</b> The engine behind the screens was built and checked on Linux (about 290 automated checks passed). It has not yet been run on the Windows laptop, and the screens in this file are not yet the running app. New work since the testing pause has no kept tests yet.</div>
+  <h2>How the pieces fit</h2>
+  <div class="arch">
+    <div class="built"><b>Screens</b>Home, Library, Learn, Review. Designed; wiring pending</div>
+    <div class="built"><b>Screen logic</b>Built: decides what each screen shows, keeps answers hidden</div>
+    <div class="built"><b>Services</b>Built: profiles, sources, lessons, sessions, attempts, review</div>
+    <div class="built"><b>Rules</b>Built: grading, hints, review schedule, lesson checks</div>
+    <div class="built"><b>Storage</b>Built: local database with versioned migrations</div>
+    <div class="built"><b>Web app + health</b>Built: loopback only, plain error messages</div>
+    <div class="planned"><b>Real language model</b>Not built: model not chosen yet</div>
+    <div class="planned"><b>Speech in / out</b>Not built: waits on hardware tests</div>
+  </div>
+  <h2>Roadmap</h2>
+  <table>
+    <tr><th>Stage</th><th>Goal</th><th>State</th></tr>
+    <tr><td>M0</td><td>Hardware and tool tests on the family laptop and iPad</td><td><span class="chip warn">Not started</span></td></tr>
+    <tr><td>M1</td><td>Lessons from confirmed text; learn and review loop</td><td><span class="chip ok">Engine built; screens pending</span></td></tr>
+    <tr><td>M2+</td><td>Speaking, pronunciation check, richer lessons, polish</td><td><span class="chip">Not started</span></td></tr>
+  </table>
+  <h2>Decisions still open</h2>
+  <ul>
+    <li>Which look the family prefers, and tutor names</li>
+    <li>Whether adult voice may use a cloud service (and a spend cap)</li>
+    <li>Whether profiles may share sources; how the child gets lessons</li>
+    <li>Bridge language and level for the second adult; age and reading level for the child</li>
+    <li>First run on the Windows laptop</li>
+  </ul>
+</section>
+
+</main>
+<footer>BhaasheKali mock-up · illustrative · tutor names and Kannada help text are provisional · no real person's likeness is used</footer>
+
+<script>
+/* ---------- tabs & moods ---------- */
+const panels=[...document.querySelectorAll('.panel')];
+const tabs=document.getElementById('tabs');
+panels.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.dataset.title;b.onclick=()=>show(p.id);b.dataset.id=p.id;if(i===0)b.classList.add('on');tabs.appendChild(b);});
+function show(id){panels.forEach(p=>p.classList.toggle('show',p.id===id));[...tabs.children].forEach(b=>b.classList.toggle('on',b.dataset.id===id));window.scrollTo(0,0);}
+document.querySelectorAll('.moods button').forEach(b=>b.onclick=()=>{
+  document.body.dataset.mood=b.dataset.mood;
+  document.querySelectorAll('.moods button').forEach(x=>x.classList.toggle('on',x===b));
+  renderHome();
+});
+
+/* ---------- home ---------- */
+const HOME={
+ lac:{hello:"Bonjour. Ready when you are.",sub:"French first. Help is one tap away.",
+   cards:[["Continue","Appointments — step 3 of 6","learn"],["Review","3 things due today","review"],["Library","1 source ready","library"]],
+   chips:["Independent","Tutor: Meera","Help: low"],extra:"Free practice and your own notes are available."},
+ soir:{hello:"Bonsoir. Let's go through it together.",sub:"Kannada help is on, and you can switch it off any time.",
+   cards:[["Today's lesson","Appointments — with Prakash Sir","learn"],["Review","3 things due today","review"],["Library","1 source ready","library"]],
+   chips:["Guided","Tutor: Prakash Sir","Help: high"],extra:"Each step explains the reason, in English or Kannada."},
+ jardin:{hello:"Coucou! Let's play.",sub:"Gubbi the sparrow has 3 games for you.",
+   cards:[["Play","Say it, pick it, win a leaf","learn"],["Remember","3 little things to remember","review"]],
+   chips:["Play","Tutor: Gubbi","About 10 minutes"],extra:"Ask a grown-up to leave. Nothing is recorded."}
+};
+function renderHome(){
+  const m=document.body.dataset.mood,h=HOME[m];
+  document.getElementById('home').innerHTML=
+   `<h1>${h.hello}</h1><p class="mute">${h.sub}</p><div>${h.chips.map(c=>`<span class="chip">${c}</span>`).join('')}</div>
+    <div class="grid g3" style="margin-top:14px">${h.cards.map(c=>`<div class="card"><h3>${c[0]}</h3><p class="mute">${c[1]}</p><button class="primary" onclick="show('p-${c[2]}')">Open</button></div>`).join('')}</div>
+    <div class="card"><p>${h.extra}</p>${m==='jardin'?'<p class="small mute">This profile: prepared lessons only · no open chat · no recordings kept · parent code to leave.</p>':''}</div>`;
+}
+renderHome();
+
+/* ---------- answer normalising & grading (mirrors the engine's rules) ---------- */
+function norm(t){
+  t=t.normalize('NFC').toLowerCase().replace(/[\u2018\u2019]/g,"'");
+  let out='';for(const ch of t){out+=(/[\p{L}\p{M}\p{N}]/u.test(ch)||ch==="'")?ch:' ';}
+  return out.split(/\s+/).filter(Boolean).join(' ');
+}
+function grade(step,resp){
+  if(step.policy==='rubric') return ['uncertain',"Open answer: it can't be marked automatically. Compare it with the model answer."];
+  const set=new Set([norm(step.expected)]);
+  if(step.policy==='alt') step.alts.forEach(a=>set.add(norm(a)));
+  if(set.has(norm(resp))) return ['correct','Matches an accepted answer.'];
+  if(step.policy==='exact') return ['incorrect','Does not match the expected answer.'];
+  return ['uncertain',"Not in the list of accepted answers, but it may still be right. Compare it with the model answer."];
+}
+
+/* ---------- learn ---------- */
+const STEPS=[
+ {type:'check',prompt:"What does the speaker want?",context:"Bonjour, je voudrais prendre rendez-vous.",
+  policy:'alt',expected:"to make an appointment",alts:["to book an appointment","make an appointment","book an appointment","to take an appointment","an appointment"],
+  hints:["Look at the last two words of the sentence.","« rendez-vous » is something you arrange with a doctor or an office."],
+  rationale:"« prendre rendez-vous » means to make (literally: take) an appointment.",kn:"ಸುಳಿವು: 'rendez-vous' ಎಂದರೆ ಭೇಟಿ.",lock:false},
+ {type:'explain',prompt:"Polite requests with « je voudrais »",
+  text:"To ask for something politely, French uses « je voudrais » (I would like) followed by the thing or an action. « Je veux » (I want) sounds more direct.",
+  kn:"'Je voudrais' ಅಂದರೆ 'ನನಗೆ ... ಬೇಕಿತ್ತು' ಎಂದು ವಿನಯದಿಂದ ಕೇಳುವುದು."},
+ {type:'cloze',prompt:"Complete the sentence.",context:"Bonjour, je ________ prendre rendez-vous.",
+  policy:'exact',expected:"voudrais",alts:[],
+  hints:["Think of the polite way to say « I would like ».","It starts with « v » and ends in « -ais »."],
+  rationale:"« Je voudrais » + an action is the polite request pattern.",kn:"'Je voudrais' + ಕ್ರಿಯಾಪದ: ವಿನಯದಿಂದ ಕೇಳುವ ರೀತಿ.",lock:true,
+  source:"Bonjour, je voudrais prendre rendez-vous."},
+ {type:'produce',prompt:"Ask whether Thursday morning is possible, aloud or in writing.",
+  policy:'rubric',expected:"Est-ce que jeudi matin est possible ?",alts:[],
+  hints:["Reuse the second sentence of the passage."],
+  rationale:"Reuse « Est-ce que … est possible ? » from the passage with a new day.",kn:"",lock:false,
+  rubric:["Names a different day (Thursday)","Asks whether it is possible","Understandable and polite"]}
+];
+let L;
+function learnInit(){L={i:0,state:STEPS.map(()=>({hints:0,revealed:false,attempts:[],answered:false}))};learnRender();}
+function learnRender(){
+  const s=STEPS[L.i],st=L.state[L.i];
+  document.getElementById('stepbar').innerHTML=STEPS.map((x,k)=>`<i class="${k<L.i?'done':k===L.i?'cur':''}"></i>`).join('');
+  const kn=s.kn?`<div class="help"><span class="chip warn">Kannada · not yet reviewed</span><br>${s.kn}</div>`:'';
+  let h=`<span class="chip">Step ${L.i+1} of ${STEPS.length}</span><h2>${s.prompt}</h2>`;
+  if(s.type==='explain'){
+    h+=`<p>${s.text}</p>${kn}<div class="row"><button class="primary" id="next">Continue</button></div>`;
+  }else{
+    if(s.context) h+=`<div class="fr">${s.context}</div>`;
+    if(s.lock){
+      h+= (st.answered||st.revealed)
+        ? `<div class="help"><b>From the teacher's sentence:</b> ${s.source}</div>`
+        : `<div class="help locked">The teacher's sentence is hidden until you've answered or asked to see the answer.</div>`;
+    }
+    h+=`<input type="text" id="ans" placeholder="Your answer" autocomplete="off" ${st.answered?'disabled':''}>
+        <div class="row"><button class="primary" id="check" ${st.answered?'disabled':''}>Check</button>
+        <button id="hint" ${st.hints>=s.hints.length||st.answered?'disabled':''}>I'm stuck (hint ${st.hints}/${s.hints.length})</button>
+        <button id="reveal" ${st.revealed?'disabled':''}>Show the answer</button></div>`;
+    st.hints&&(h+=`<div class="help"><b>Hints so far:</b><ol>${s.hints.slice(0,st.hints).map(x=>`<li>${x}</li>`).join('')}</ol></div>`);
+    if(st.attempts.length){const a=st.attempts[st.attempts.length-1];h+=feedback(a,st,s);}
+    if(st.revealed){h+=`<div class="help"><b>Answer:</b> ${s.expected}<br><span class="small">${s.rationale}</span>${s.rubric?`<br><span class="small">What a good answer does: ${s.rubric.join(' · ')}</span>`:''}${s.kn?`<br>${s.kn}`:''}</div>`;}
+    if(st.answered||st.revealed) h+=`<div class="row"><button class="primary" id="next">${L.i===STEPS.length-1?'Finish':'Continue'}</button></div>`;
+  }
+  const c=document.getElementById('learnCard');c.innerHTML=h;
+  const $=id=>c.querySelector('#'+id);
+  $('next')&&($('next').onclick=()=>{ if(L.i===STEPS.length-1){c.innerHTML=`<h2>Lesson complete</h2><p>Saved for tomorrow's review: <i>je voudrais + action</i>. Your levels are on the Progress tab.</p><p class="small mute">Steps you saw the answer for are recorded as "with help", and steps that couldn't be marked as "practised".</p>`;document.getElementById('stepbar').innerHTML=STEPS.map(()=>'<i class="done"></i>').join('');}else{L.i++;learnRender();} });
+  $('check')&&($('check').onclick=()=>{const v=$('ans').value.trim();if(!v)return;const [o,why]=grade(s,v);st.attempts.push({o,why,hints:st.hints,rev:st.revealed,txt:v});if(o==='correct')st.answered=true;if(o==='uncertain'&&s.policy==='rubric')st.revealed=true;learnRender();});
+  $('ans')&&$('ans').addEventListener('keydown',e=>{if(e.key==='Enter')$('check')&&$('check').click();});
+  $('hint')&&($('hint').onclick=()=>{st.hints++;learnRender();});
+  $('reveal')&&($('reveal').onclick=()=>{st.revealed=true;learnRender();});
+}
+function feedback(a,st,s){
+  const withHelp=(a.hints>0||st.revealed);
+  const head={correct:(withHelp?'Correct, with help.':'Correct.'),incorrect:'Not quite.',partial:'Partly right.',uncertain:"I can't mark this one automatically."}[a.o];
+  return `<div class="fb ${a.o}"><b class="h">${head}</b>${a.why}</div>`;
+}
+document.getElementById('learnReset').onclick=learnInit;
+learnInit();
+
+/* ---------- review ---------- */
+const RV={prompt:"Ask politely for an appointment on Friday afternoon.",expected:"Je voudrais prendre rendez-vous vendredi après-midi.",alts:["Je voudrais un rendez-vous vendredi après-midi."]};
+let R;
+function reviewInit(){R={phase:'ask',resp:'',out:null};reviewRender();}
+function reviewRender(){
+  const c=document.getElementById('reviewCard'),notDue=document.getElementById('notDue').checked;
+  let h=`<span class="chip">1 of 3 due</span><h2>${RV.prompt}</h2>`;
+  if(R.phase==='ask'){
+    h+=`<input type="text" id="rr" placeholder="Your answer in French"><div class="row"><button class="primary" id="rgo">Check</button></div>`;
+  }else if(R.phase==='self'){
+    h+=`<div class="fb uncertain"><b class="h">I can't mark this one automatically.</b>Compare with the model answer, then tell me honestly.</div>
+        <div class="help"><b>Your answer:</b> ${esc(R.resp)}<br><b>Model answer:</b> ${RV.expected}</div>
+        <div class="row"><button class="primary" id="had">I had it</button><button id="not">Not yet</button></div>`;
+  }else{
+    h+=`<div class="fb ${R.out.cls}"><b class="h">${R.out.head}</b>${R.out.next}</div><div class="row"><button class="primary" id="again">Try another</button></div>`;
+  }
+  c.innerHTML=h;
+  const $=id=>c.querySelector('#'+id);
+  $('rgo')&&($('rgo').onclick=()=>{
+    const v=$('rr').value.trim();if(!v)return;R.resp=v;
+    const ok=[RV.expected,...RV.alts].map(norm).includes(norm(v));
+    if(ok){R.phase='done';R.out=outcome('correct',notDue);}else R.phase='self';
+    reviewRender();});
+  $('had')&&($('had').onclick=()=>{R.phase='done';R.out=outcome('self_yes',notDue);reviewRender();});
+  $('not')&&($('not').onclick=()=>{R.phase='done';R.out=outcome('self_no',notDue);reviewRender();});
+  $('again')&&($('again').onclick=reviewInit);
+}
+function outcome(k,notDue){
+  if(notDue) return {cls:'uncertain',head:'Practised.',next:"It wasn't due yet, so the schedule didn't change."};
+  if(k==='correct') return {cls:'correct',head:'Remembered.',next:"Next review: in 3 days."};
+  if(k==='self_yes') return {cls:'correct',head:'Noted: you had it.',next:"Your own judgement is recorded as self-assessment. Next review: in 3 days."};
+  return {cls:'incorrect',head:'Not yet.',next:"No problem. We'll ask again tomorrow."};
+}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+document.getElementById('notDue').onchange=reviewInit;
+reviewInit();
+</script>
+</body>
+</html>

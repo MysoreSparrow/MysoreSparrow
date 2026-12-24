@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Secrets and local config
+.env
+*.local.yaml
+
+# Runtime data: never commit learner records, media or weights
+data/
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+media_cache/
+recordings/
+logs/
+*.log
+models/
+*.gguf
+*.onnx
+*.bin
+*.safetensors
+
+# Personal evaluation recordings
+tests/evaluation/recordings/
+
+# Local TLS material
+*.pem
+*.key
+*.crt

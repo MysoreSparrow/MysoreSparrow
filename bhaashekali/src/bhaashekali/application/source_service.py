@@ -27,10 +27,20 @@ class SourceService(ServiceBase):
         self._limits = limits
 
     def import_source(self, profile_id: str, request: SourceImportRequest) -> Source:
+        return self._import(profile_id, request, prepared=False)
+
+    def install_prepared(self, profile_id: str, request: SourceImportRequest) -> Source:
+        """Content installed by the household for a profile, e.g. prepared child lessons.
+
+        A child profile cannot import its own sources; an adult installs prepared material.
+        """
+        return self._import(profile_id, request, prepared=True)
+
+    def _import(self, profile_id: str, request: SourceImportRequest, *, prepared: bool) -> Source:
         with self._db.session() as session:
             store = Store(session)
             profile = self.profile_of(store, profile_id)
-            if not profile.policy.can_import_sources:
+            if not prepared and not profile.policy.can_import_sources:
                 raise not_allowed("this profile cannot import sources")
             if request.text is not None and len(request.text) > self._limits.max_source_chars:
                 raise BhaasheKaliError(ErrorCode.MEDIA_LIMIT_EXCEEDED, "source text too long")

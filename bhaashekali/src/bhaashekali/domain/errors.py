@@ -21,6 +21,7 @@ class ErrorCode(StrEnum):
     JOB_INTERRUPTED = "JOB_INTERRUPTED"
     INVALID_INPUT = "INVALID_INPUT"
     ACTION_NOT_ALLOWED = "ACTION_NOT_ALLOWED"
+    PROVIDER_NOT_CONFIGURED = "PROVIDER_NOT_CONFIGURED"
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
 
@@ -36,6 +37,9 @@ _SAFE_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.JOB_INTERRUPTED: "This task was interrupted. You can resume or restart it.",
     ErrorCode.INVALID_INPUT: "Something in this request is not valid. Please check and retry.",
     ErrorCode.ACTION_NOT_ALLOWED: "This action is not available right now.",
+    ErrorCode.PROVIDER_NOT_CONFIGURED: (
+        "A tutor tool you selected is not set up on this computer yet."
+    ),
     ErrorCode.INTERNAL_ERROR: "Something went wrong on our side. Your work is saved.",
 }
 

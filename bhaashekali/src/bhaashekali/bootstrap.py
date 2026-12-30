@@ -1,0 +1,116 @@
+"""Builds the object graph. Providers come only from settings: a provider that is configured
+but not built raises a visible error, and there is never a silent fallback to another one."""
+
+from dataclasses import dataclass
+
+from bhaashekali.adapters.base import LessonBuilder, LLMProvider, STTProvider, TTSProvider
+from bhaashekali.adapters.fake import FakeLLM, FakeSTT, FakeTTS, FixtureLessonBuilder
+from bhaashekali.application.attempt_service import AttemptService
+from bhaashekali.application.base import Clock
+from bhaashekali.application.health_service import HealthService
+from bhaashekali.application.lesson_service import LessonService
+from bhaashekali.application.profile_service import ProfileService
+from bhaashekali.application.progress_service import ProgressService
+from bhaashekali.application.review_service import ReviewService
+from bhaashekali.application.session_service import SessionService
+from bhaashekali.application.source_service import SourceService
+from bhaashekali.config import Settings
+from bhaashekali.domain.errors import BhaasheKaliError, ErrorCode
+from bhaashekali.domain.ids import utc_now
+from bhaashekali.domain.profiles import LearnerProfile
+from bhaashekali.domain.sources import AccessBasis, SourceImportRequest, SourceKind
+from bhaashekali.storage.database import Database
+from bhaashekali.storage.migrations import upgrade_to_head
+
+DB_FILENAME = "bhaashekali.db"
+
+
+@dataclass(frozen=True)
+class Providers:
+    llm: LLMProvider
+    stt: STTProvider
+    tts: TTSProvider
+    lesson_builder: LessonBuilder
+
+
+@dataclass(frozen=True)
+class Services:
+    settings: Settings
+    db: Database
+    providers: Providers
+    profiles: ProfileService
+    sources: SourceService
+    lessons: LessonService
+    sessions: SessionService
+    attempts: AttemptService
+    reviews: ReviewService
+    progress: ProgressService
+    health: HealthService
+
+
+def build_providers(settings: Settings) -> Providers:
+    m = settings.models
+    for kind, provider in (
+        ("llm", m.llm_provider),
+        ("stt", m.stt_provider),
+        ("tts", m.tts_provider),
+    ):
+        if provider != "fake":
+            raise BhaasheKaliError(
+                ErrorCode.PROVIDER_NOT_CONFIGURED,
+                f"{kind} provider {provider!r} is selected but its adapter is not built yet",
+            )
+    return Providers(
+        llm=FakeLLM(), stt=FakeSTT(), tts=FakeTTS(), lesson_builder=FixtureLessonBuilder()
+    )
+
+
+def open_database(settings: Settings) -> Database:
+    db = Database.for_file(settings.data_dir / DB_FILENAME)
+    upgrade_to_head(db.engine)
+    return db
+
+
+def build_services(
+    settings: Settings, db: Database | None = None, clock: Clock = utc_now
+) -> Services:
+    database = db or open_database(settings)
+    providers = build_providers(settings)
+    return Services(
+        settings=settings,
+        db=database,
+        providers=providers,
+        profiles=ProfileService(database, clock),
+        sources=SourceService(database, settings.limits, clock),
+        lessons=LessonService(database, providers.lesson_builder, settings.learning, clock),
+        sessions=SessionService(database, clock),
+        attempts=AttemptService(database, settings.limits, clock),
+        reviews=ReviewService(database, settings.learning, settings.limits, clock),
+        progress=ProgressService(database, clock),
+        health=HealthService(database, settings),
+    )
+
+
+DEMO_TITLE = "Appointments (demo lesson)"
+
+
+def ensure_demo_content(services: Services, profile: LearnerProfile) -> None:
+    """Give a profile one prepared demo lesson if it has no sources yet.
+
+    Illustrative fixture content for trying the app, installed by the household.
+    """
+    from bhaashekali.adapters.fake.lesson_builder import FIXTURE_TEXT
+
+    if services.sources.list(profile.id):
+        return
+    source = services.sources.install_prepared(
+        profile.id,
+        SourceImportRequest(
+            kind=SourceKind.LEARNER_NOTES,
+            title=DEMO_TITLE,
+            text=FIXTURE_TEXT,
+            access_basis=AccessBasis.LEARNER_NOTES,
+        ),
+    )
+    services.sources.confirm(profile.id, source.id)
+    services.lessons.build(profile.id, source.id)

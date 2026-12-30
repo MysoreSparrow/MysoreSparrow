@@ -103,6 +103,7 @@ def build_services(
             settings.learning,
             clock,
             builder_is_remote=providers.llm.capabilities.execution == "remote",
+            needs_approval=settings.models.llm_provider != "fake",
         ),
         sessions=SessionService(database, clock),
         attempts=AttemptService(database, settings.limits, clock),

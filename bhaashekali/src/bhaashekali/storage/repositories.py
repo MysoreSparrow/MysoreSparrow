@@ -194,6 +194,16 @@ class Store:
             .values(status=LessonStatus.STALE.value, updated_at=now)
         )
 
+    def set_lesson_status(self, lesson_id: str, status: LessonStatus, now: datetime) -> None:
+        self.s.execute(
+            update(m.LessonRow)
+            .where(m.LessonRow.id == lesson_id)
+            .values(status=status.value, updated_at=now)
+        )
+
+    def delete_lesson(self, lesson_id: str) -> None:
+        self.s.execute(delete(m.LessonRow).where(m.LessonRow.id == lesson_id))
+
     # ---- sessions and events --------------------------------------------------------
     def add_session(self, session: LearningSession) -> None:
         self.s.add(m.SessionRow(**session.model_dump(mode="python")))

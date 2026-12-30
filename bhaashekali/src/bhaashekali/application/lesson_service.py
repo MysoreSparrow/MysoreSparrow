@@ -4,7 +4,14 @@ from bhaashekali.config import LearningSettings
 from bhaashekali.domain.errors import BhaasheKaliError, ErrorCode
 from bhaashekali.domain.ids import new_id, utc_now
 from bhaashekali.domain.lesson_validation import validate_draft
-from bhaashekali.domain.lessons import LearnerLesson, Lesson, LessonStatus, LessonSummary
+from bhaashekali.domain.lessons import (
+    DraftReview,
+    LearnerLesson,
+    Lesson,
+    LessonStatus,
+    LessonSummary,
+    draft_review,
+)
 from bhaashekali.domain.sources import CONFIRMED_STATUSES, SourceStatus
 from bhaashekali.storage.database import Database
 from bhaashekali.storage.repositories import Store, not_found
@@ -18,11 +25,14 @@ class LessonService(ServiceBase):
         learning: LearningSettings,
         clock: Clock = utc_now,
         builder_is_remote: bool = False,
+        needs_approval: bool = False,
     ) -> None:
         super().__init__(db, clock)
         self._builder = builder
         self._learning = learning
         self._builder_is_remote = builder_is_remote
+        # A model-written lesson stays a draft until an adult has looked at its answer keys.
+        self._needs_approval = needs_approval
 
     def build(self, profile_id: str, source_id: str) -> LearnerLesson:
         """Build from the latest confirmed version. Nothing is stored unless it validates."""
@@ -62,7 +72,7 @@ class LessonService(ServiceBase):
                 source_id=source_id,
                 source_version_id=version.id,
                 version_number=store.lesson_count_for_source(source_id) + 1,
-                status=LessonStatus.READY,
+                status=LessonStatus.DRAFT if self._needs_approval else LessonStatus.READY,
                 created_at=now,
                 updated_at=now,
             )
@@ -100,6 +110,33 @@ class LessonService(ServiceBase):
                 version.confirmed_text[ref.start_offset : ref.end_offset]
                 for ref in step.learner.source_refs
             )
+
+    def draft_review(self, profile_id: str, lesson_id: str) -> DraftReview:
+        """Answer keys of a draft, for an adult to check. Refused for a child profile."""
+        with self._db.session() as session:
+            store = Store(session)
+            return draft_review(self._draft_for_adult(store, profile_id, lesson_id))
+
+    def approve(self, profile_id: str, lesson_id: str) -> LessonSummary:
+        with self._db.session() as session:
+            store = Store(session)
+            self._draft_for_adult(store, profile_id, lesson_id)
+            store.set_lesson_status(lesson_id, LessonStatus.READY, self._clock())
+        return self.summary(profile_id, lesson_id)
+
+    def discard_draft(self, profile_id: str, lesson_id: str) -> None:
+        with self._db.session() as session:
+            store = Store(session)
+            self._draft_for_adult(store, profile_id, lesson_id)
+            store.delete_lesson(lesson_id)
+
+    def _draft_for_adult(self, store: Store, profile_id: str, lesson_id: str) -> Lesson:
+        if self.profile_of(store, profile_id).is_child:
+            raise not_allowed("this profile cannot review lessons")
+        lesson = self._owned_in(store, profile_id, lesson_id)
+        if lesson.status is not LessonStatus.DRAFT:
+            raise not_allowed("only a draft lesson waits for approval")
+        return lesson
 
     def require_startable(self, profile_id: str, lesson_id: str) -> None:
         if self._owned(profile_id, lesson_id).status is not LessonStatus.READY:

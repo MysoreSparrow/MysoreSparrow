@@ -98,6 +98,33 @@ class SourceCard(_V):
     lesson_count: int
 
 
+class DraftChoice(_V):
+    lesson_id: str
+    title: str
+
+
+class DraftStepView(_V):
+    """Holds an answer key on purpose: only built for an adult reviewing a DRAFT lesson."""
+
+    position: int
+    kind: str
+    prompt: str
+    context_text: str | None
+    expected: str
+    accepted_alternatives: tuple[str, ...]
+    grading: str
+    rubric: tuple[str, ...]
+    hints: tuple[str, ...]
+    rationale: str
+
+
+class DraftReviewView(_V):
+    lesson_id: str
+    objective: str
+    steps: tuple[DraftStepView, ...]
+    warning: str
+
+
 class HubView(_V):
     name: str
     headline: str

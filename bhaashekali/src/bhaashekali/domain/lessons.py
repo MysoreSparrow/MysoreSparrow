@@ -235,6 +235,53 @@ class Lesson(LessonDraft):
         )
 
 
+class DraftReviewStep(_Model):
+    position: int
+    kind: str
+    prompt: str
+    context_text: str | None
+    expected: str | None
+    accepted_alternatives: tuple[str, ...]
+    grading: str | None
+    rubric: tuple[str, ...]
+    hints: tuple[str, ...]
+    rationale: str | None
+
+
+class DraftReview(_Model):
+    """Answer keys shown to an adult who decides whether a generated lesson may be used.
+
+    The one place where keys leave the server without a learner asking: only for a DRAFT
+    lesson, only on an explicit request, never for a child profile.
+    """
+
+    lesson_id: str
+    objective: str
+    steps: tuple[DraftReviewStep, ...]
+
+
+def draft_review(lesson: "Lesson") -> DraftReview:
+    return DraftReview(
+        lesson_id=lesson.id,
+        objective=lesson.objective,
+        steps=tuple(
+            DraftReviewStep(
+                position=step.position,
+                kind=step.learner.type.value,
+                prompt=step.learner.prompt,
+                context_text=step.learner.context_text,
+                expected=step.answer.expected if step.answer else None,
+                accepted_alternatives=step.answer.accepted_alternatives if step.answer else (),
+                grading=step.answer.grading_policy.value if step.answer else None,
+                rubric=step.answer.rubric if step.answer else (),
+                hints=step.hints,
+                rationale=step.answer.rationale if step.answer else None,
+            )
+            for step in lesson.steps
+        ),
+    )
+
+
 class LessonSummary(BaseModel):
     model_config = ConfigDict(frozen=True, from_attributes=True)
 

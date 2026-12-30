@@ -48,7 +48,7 @@ SOURCE_STATUS = {
 }
 LESSON_STATUS = {
     LessonStatus.READY: "Ready",
-    LessonStatus.DRAFT: "Draft",
+    LessonStatus.DRAFT: "Draft: an adult must approve it first",
     LessonStatus.NEEDS_REVIEW: "Needs a look",
     LessonStatus.STALE: "Out of date: the text was corrected, build it again",
 }
@@ -115,3 +115,13 @@ def review_next(*, delayed: bool, due: datetime, now: datetime, timezone: str) -
     if not delayed:
         return "It wasn't due yet, so the schedule didn't change."
     return f"We'll ask again {when(due, now, timezone)}."
+
+
+BUILT_AS_DRAFT = "Lesson built as a draft. An adult needs to check and approve it in the Library."
+APPROVED = "Lesson approved. It can be started now."
+DISCARDED = "Draft deleted."
+REVIEW_WARNING = (
+    "These are the answers. If you are the one who will practise this lesson, looking now "
+    "spoils it. Check that each answer is right, that single-word answers are really single "
+    "words, and that the hints help without giving the answer away."
+)

@@ -22,6 +22,9 @@ from bhaashekali.domain.sources import (
 )
 from bhaashekali.ui import copy
 from bhaashekali.ui.views import (
+    DraftChoice,
+    DraftReviewView,
+    DraftStepView,
     ErrorView,
     FeedbackView,
     HelpView,
@@ -197,7 +200,62 @@ class LibraryPresenter:
     def build(self, profile_id: str, source_id: str) -> Result[str]:
         def run() -> str:
             lesson = self._s.lessons.build(profile_id, source_id)
+            status = self._s.lessons.summary(profile_id, lesson.id).status
+            if status is LessonStatus.DRAFT:
+                return f"{copy.BUILT_AS_DRAFT} ({lesson.objective})"
             return f"Lesson built: {lesson.objective}"
+
+        return guarded(run)
+
+    def drafts(self, profile_id: str) -> Result[tuple[DraftChoice, ...]]:
+        def run() -> tuple[DraftChoice, ...]:
+            if self._s.profiles.get(profile_id).is_child:
+                return ()
+            return tuple(
+                DraftChoice(lesson_id=item.id, title=item.objective)
+                for item in self._s.lessons.list(profile_id)
+                if item.status is LessonStatus.DRAFT
+            )
+
+        return guarded(run)
+
+    def review(self, profile_id: str, lesson_id: str) -> Result[DraftReviewView]:
+        def run() -> DraftReviewView:
+            review = self._s.lessons.draft_review(profile_id, lesson_id)
+            return DraftReviewView(
+                lesson_id=review.lesson_id,
+                objective=review.objective,
+                warning=copy.REVIEW_WARNING,
+                steps=tuple(
+                    DraftStepView(
+                        position=s.position,
+                        kind=s.kind.replace("_", " "),
+                        prompt=s.prompt,
+                        context_text=s.context_text,
+                        expected=s.expected or "",
+                        accepted_alternatives=s.accepted_alternatives,
+                        grading=(s.grading or "").replace("_", " "),
+                        rubric=s.rubric,
+                        hints=s.hints,
+                        rationale=s.rationale or "",
+                    )
+                    for s in review.steps
+                ),
+            )
+
+        return guarded(run)
+
+    def approve(self, profile_id: str, lesson_id: str) -> Result[str]:
+        def run() -> str:
+            self._s.lessons.approve(profile_id, lesson_id)
+            return copy.APPROVED
+
+        return guarded(run)
+
+    def discard(self, profile_id: str, lesson_id: str) -> Result[str]:
+        def run() -> str:
+            self._s.lessons.discard_draft(profile_id, lesson_id)
+            return copy.DISCARDED
 
         return guarded(run)
 

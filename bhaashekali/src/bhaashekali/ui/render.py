@@ -4,6 +4,7 @@ from html import escape
 
 from bhaashekali.ui import copy
 from bhaashekali.ui.views import (
+    DraftReviewView,
     ErrorView,
     HelpView,
     HubView,
@@ -91,6 +92,36 @@ def library_html(cards: tuple[SourceCard, ...], *, can_import: bool) -> str:
     return wrap(
         f"<h1>Library</h1><p class='mute'>A lesson is built from text you have confirmed. "
         f"A link on its own is only a note.</p>{note}{body}"
+    )
+
+
+def draft_review_html(view: DraftReviewView) -> str:
+    rows = []
+    for s in view.steps:
+        if not s.expected:
+            body = f"<p class='small mute'>{e(s.prompt)} (explanation, no answer)</p>"
+        else:
+            alts = (
+                f"<div class='small'>Also accepted: {e('; '.join(s.accepted_alternatives))}</div>"
+                if s.accepted_alternatives
+                else ""
+            )
+            rubric = (
+                f"<div class='small'>Rubric: {e('; '.join(s.rubric))}</div>" if s.rubric else ""
+            )
+            hints = f"<div class='small'>Hints: {e(' / '.join(s.hints))}</div>" if s.hints else ""
+            context = f"<div class='fr'>{e(s.context_text)}</div>" if s.context_text else ""
+            body = (
+                f"<div><b>{e(s.prompt)}</b></div>{context}"
+                f"<div>Answer: <b>{e(s.expected)}</b> <span class='chip'>{e(s.grading)}</span></div>"
+                f"{alts}{rubric}{hints}<div class='small mute'>Why: {e(s.rationale)}</div>"
+            )
+        rows.append(
+            f"<div class='card'><span class='chip'>Step {s.position} · {e(s.kind)}</span>{body}</div>"
+        )
+    return wrap(
+        f"<h1>Check this lesson</h1><p class='mute'>{e(view.objective)}</p>"
+        f"{message(view.warning)}{''.join(rows)}"
     )
 
 

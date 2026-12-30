@@ -24,3 +24,9 @@
 4. Tests (paused), Windows and iPad runs, packaging for the family.
 5. Hosting: see `docs/runbooks/hosting.md`.
 6. Owner decisions: UI look, tutor names, source sharing, child's lesson source.
+
+## Approval and warm-up (30 Dec 2026)
+- Lessons written by a model (Ollama or Runpod) are saved as drafts. An adult opens Library, shows the answers, and approves or deletes the draft. Drafts cannot be started and are never offered to the child profile. The built-in demo builder still produces ready lessons.
+- Lesson checks now also reject exact grading on a question about meaning and any answer step without a hint.
+- The Runpod adapter sends a tiny message first when the worker may have gone cold, retrying only on timeouts, so a cold start cannot lose the real request.
+- Not yet run against the real endpoint after these changes.

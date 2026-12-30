@@ -89,7 +89,24 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                         confirm_btn = gr.Button("Confirm the text", variant="primary")
                         build_btn = gr.Button("Build a lesson")
                         delete_btn = gr.Button("Delete this source")
+                with gr.Group():
+                    gr.Markdown("**Lessons waiting for approval**")
+                    draft_dd = gr.Dropdown(choices=[], label="Draft lesson", interactive=True)
+                    with gr.Row():
+                        review_btn = gr.Button("Show the answers to check")
+                        approve_btn = gr.Button("Approve this lesson", variant="primary")
+                        discard_btn = gr.Button("Delete this draft")
+                    review_out = gr.HTML()
                 lib_msg = gr.HTML()
+
+                def draft_update(pid: str) -> Any:
+                    drafts = library.drafts(pid)
+                    choices = [(d.title, d.lesson_id) for d in drafts.value or ()]
+                    return gr.update(choices=choices, value=None)
+
+                loaders.append(
+                    (lambda pid: (draft_update(pid), ""), [profile], [draft_dd, review_out])
+                )
 
                 def load_library(pid: str) -> tuple[Any, ...]:
                     cards = library.cards(pid)
@@ -151,9 +168,38 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                     lib_outputs,
                 )
                 build_btn.click(
-                    lambda pid, sid: lib_result(pid, library.build(pid, sid or "")),
+                    lambda pid, sid: (
+                        *lib_result(pid, library.build(pid, sid or "")),
+                        draft_update(pid),
+                    ),
                     [profile, source_dd],
-                    lib_outputs,
+                    [*lib_outputs, draft_dd],
+                )
+
+                def do_review(pid: str, lesson_id: str | None) -> str:
+                    r = library.review(pid, lesson_id or "")
+                    if r.error:
+                        return render.error_html(r.error)
+                    return render.draft_review_html(r.value) if r.value else ""
+
+                def after_draft_action(pid: str, result: Result[str]) -> tuple[Any, ...]:
+                    msg = (
+                        render.error_html(result.error)
+                        if result.error
+                        else render.message(result.value or "", "correct")
+                    )
+                    return msg, draft_update(pid), ""
+
+                review_btn.click(do_review, [profile, draft_dd], [review_out])
+                approve_btn.click(
+                    lambda pid, lid: after_draft_action(pid, library.approve(pid, lid or "")),
+                    [profile, draft_dd],
+                    [lib_msg, draft_dd, review_out],
+                )
+                discard_btn.click(
+                    lambda pid, lid: after_draft_action(pid, library.discard(pid, lid or "")),
+                    [profile, draft_dd],
+                    [lib_msg, draft_dd, review_out],
                 )
                 delete_btn.click(
                     lambda pid, sid: lib_result(pid, library.delete(pid, sid or "")),

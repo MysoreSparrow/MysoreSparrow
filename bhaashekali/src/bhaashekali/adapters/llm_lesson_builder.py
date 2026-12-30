@@ -2,7 +2,8 @@
 
 The model proposes content only. Code decides everything that matters for safety:
 - step ids, order and source anchors are assigned here (the model just names a sentence number);
-- all Kannada/English help is marked PROVISIONAL, never REVIEWED;
+- the model is never asked for Kannada: a small local model cannot be trusted for it, so
+  bridge-language help is left to reviewed content;
 - the result goes through the same validator as any lesson (answer leaks, missing anchors, ...);
 - on failure there is at most `repair_attempts` retries, then a visible OUTPUT_INVALID error.
 A valid structure does not prove the French is correct: that still needs a person.
@@ -14,7 +15,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from bhaashekali.adapters.base import ChatMessage, LessonBuildRequest, LLMProvider, LLMRequest
-from bhaashekali.domain.contracts import Language
 from bhaashekali.domain.errors import BhaasheKaliError, ErrorCode
 from bhaashekali.domain.ids import new_id
 from bhaashekali.domain.lesson_validation import validate_draft
@@ -24,12 +24,10 @@ from bhaashekali.domain.lessons import (
     ContentOrigin,
     DifficultyHint,
     GradingPolicy,
-    HelpText,
     LearnerStep,
     LessonDraft,
     LessonStep,
     ReviewCandidate,
-    ReviewStatus,
     SourceReference,
     StepType,
 )
@@ -43,6 +41,9 @@ class _Out(BaseModel):
 
 
 class ModelStep(_Out):
+    """Every field is required (nullable where it can be empty) so that the model's output
+    grammar forces it to state an answer, grading and rationale rather than silently skip them."""
+
     type: Literal[
         "comprehension_check",
         "explanation",
@@ -52,25 +53,23 @@ class ModelStep(_Out):
     ]
     prompt: str = Field(min_length=1)
     sentence: int | None = Field(
-        default=None, description="1-based number of the source sentence this step is based on"
+        description="1-based number of the source sentence this step uses, or null"
     )
-    context: str | None = None
-    explanation: str | None = None
-    help_kn: str | None = None
-    help_en: str | None = None
-    expected: str | None = None
-    accepted_alternatives: list[str] = Field(default_factory=list)
-    grading: Literal["exact", "accepted_alternatives", "rubric"] | None = None
-    rubric: list[str] = Field(default_factory=list)
-    rationale: str | None = None
-    hints: list[str] = Field(default_factory=list)
+    context: str | None
+    explanation: str | None
+    expected: str | None
+    accepted_alternatives: list[str]
+    grading: Literal["exact", "accepted_alternatives", "rubric"] | None
+    rubric: list[str]
+    rationale: str | None
+    hints: list[str]
 
 
 class ModelReviewItem(_Out):
     skill_id: str = Field(min_length=1)
     prompt: str = Field(min_length=1)
     target: str = Field(min_length=1)
-    accepted_alternatives: list[str] = Field(default_factory=list)
+    accepted_alternatives: list[str]
 
 
 class ModelLesson(_Out):
@@ -97,11 +96,38 @@ grading, rationale, and 1 to 3 hints. An explanation step has no answer and no h
 - grading "exact" only for one short fixed word. Use "accepted_alternatives" for meaning answers \
 and list real alternatives. Use "rubric" for open answers and give 2 to 4 short rubric criteria.
 - "sentence" is the number of the source sentence the step uses; use null if none.
-- Write prompts, explanations and rationales in plain English. French only where French is the \
-point. help_kn is a short Kannada hint or null: leave it null unless you are confident.
+- Write prompts, explanations, rationales and hints in plain ENGLISH. Use French only for the \
+French text being practised (contexts, expected answers).
 - A swiss_transfer scene is invented: say so in its explanation. Do not use real people or places.
 - review_items: 1 to 3 short items to ask again tomorrow. The prompt must not contain the target.
-Return JSON only, matching the schema."""
+Return JSON only, matching the schema. Every step must contain every field (use null or [] when \
+not needed).
+
+EXAMPLE (different text: "1. Je cherche un appartement à Lausanne."):
+{"objective":"Say what kind of home you are looking for.","prerequisites":["je + verb"],\
+"difficulty":"a1","steps":[
+{"type":"comprehension_check","prompt":"What is the speaker looking for?","sentence":1,\
+"context":"Je cherche un appartement à Lausanne.","explanation":null,"expected":"an apartment",\
+"accepted_alternatives":["a flat","an apartment in Lausanne"],"grading":"accepted_alternatives",\
+"rubric":[],"rationale":"« un appartement » is an apartment.","hints":["Find the noun after « un »."]},
+{"type":"explanation","prompt":"Talking about what you want","sentence":1,"context":null,\
+"explanation":"« Je cherche » means I am looking for. Put the thing after it.","expected":null,\
+"accepted_alternatives":[],"grading":null,"rubric":[],"rationale":null,"hints":[]},
+{"type":"guided_practice","prompt":"Complete the sentence.","sentence":1,\
+"context":"Je ________ un appartement à Lausanne.","explanation":null,"expected":"cherche",\
+"accepted_alternatives":[],"grading":"exact","rubric":[],\
+"rationale":"« Je cherche » + thing = I am looking for.","hints":["Think of the verb for looking for."]},
+{"type":"independent_production","prompt":"Say you are looking for a flat in Geneva.","sentence":1,\
+"context":null,"explanation":null,"expected":"Je cherche un appartement à Genève.",\
+"accepted_alternatives":[],"grading":"rubric","rubric":["uses « je cherche »","names Geneva"],\
+"rationale":"Reuse the sentence with a new city.","hints":["Change only the city."]},
+{"type":"swiss_transfer","prompt":"In this invented scene a letting agent asks what you are \
+after. Answer in French.","sentence":null,"context":"« Que cherchez-vous exactement ? »",\
+"explanation":"Invented scene, not a real agency.","expected":"Je cherche un appartement de deux pièces.",\
+"accepted_alternatives":[],"grading":"rubric","rubric":["says what you are looking for","polite"],\
+"rationale":"Answer with « je cherche » and the thing.","hints":["Start with « Je cherche »."]}],\
+"review_items":[{"skill_id":"je_cherche","prompt":"Say you are looking for a room in Bern.",\
+"target":"Je cherche une chambre à Berne.","accepted_alternatives":[]}]}"""
 
 
 def _schema() -> dict[str, object]:
@@ -220,14 +246,6 @@ class LLMLessonBuilder:
             origin = ContentOrigin.SOURCE_DERIVED
         else:
             origin = ContentOrigin.GENERATED_ADDITION
-        help_items: list[HelpText] = []
-        for language, text in ((Language.KANNADA, item.help_kn), (Language.ENGLISH, item.help_en)):
-            if text and text.strip():
-                help_items.append(
-                    HelpText(
-                        language=language, text=text.strip(), review_status=ReviewStatus.PROVISIONAL
-                    )
-                )
         answer: AnswerKey | None = None
         hints: tuple[str, ...] = ()
         if step_type in ANSWER_REQUIRED:
@@ -259,7 +277,6 @@ class LLMLessonBuilder:
                 prompt=item.prompt.strip(),
                 context_text=item.context.strip() if item.context else None,
                 explanation=item.explanation.strip() if item.explanation else None,
-                help=tuple(help_items),
                 hint_count=len(hints),
                 requires_answer=answer is not None,
                 source_refs=refs,

@@ -79,6 +79,20 @@ class LessonService(ServiceBase):
         with self._db.session() as session:
             return Store(session).list_lessons(profile_id)
 
+    def source_excerpts(self, profile_id: str, lesson_id: str, step_id: str) -> tuple[str, ...]:
+        """The teacher's text a step refers to. Callers decide when it may be shown."""
+        with self._db.session() as session:
+            store = Store(session)
+            lesson = self._owned_in(store, profile_id, lesson_id)
+            version = store.get_version(lesson.source_version_id)
+            step = next((s for s in lesson.steps if s.id == step_id), None)
+            if version is None or step is None:
+                raise not_found()
+            return tuple(
+                version.confirmed_text[ref.start_offset : ref.end_offset]
+                for ref in step.learner.source_refs
+            )
+
     def require_startable(self, profile_id: str, lesson_id: str) -> None:
         if self._owned(profile_id, lesson_id).status is not LessonStatus.READY:
             raise not_allowed("this lesson needs to be rebuilt from the corrected text first")

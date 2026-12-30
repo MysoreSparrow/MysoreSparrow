@@ -52,3 +52,9 @@ strict = true
 mypy_path = "src"
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
+
+[tool.ruff.lint.per-file-ignores]
+# Inline CSS strings read better as long lines.
+"src/bhaashekali/ui/theme.py" = ["E501"]
+"src/bhaashekali/ui/render.py" = ["E501"]
+"src/bhaashekali/ui/copy.py" = ["E501"]

@@ -1,4 +1,4 @@
-from bhaashekali.application.base import ServiceBase
+from bhaashekali.application.base import ServiceBase, invalid
 from bhaashekali.domain.contracts import Language, SupportLevel
 from bhaashekali.domain.ids import new_id
 from bhaashekali.domain.profiles import (
@@ -44,3 +44,13 @@ class ProfileService(ServiceBase):
     def list(self) -> list[LearnerProfile]:
         with self._db.session() as session:
             return Store(session).list_profiles()
+
+    def rename(self, profile_id: str, display_name: str) -> LearnerProfile:
+        name = display_name.strip()
+        if not name or len(name) > 40:
+            raise invalid("a name needs 1 to 40 characters")
+        with self._db.session() as session:
+            store = Store(session)
+            self.profile_of(store, profile_id)
+            store.rename_profile(profile_id, name)
+            return self.profile_of(store, profile_id).model_copy(update={"display_name": name})

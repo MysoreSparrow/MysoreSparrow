@@ -145,6 +145,19 @@ class ReviewService(ServiceBase):
             store.add_review_attempt(attempt)
             return attempt
 
+    def item_prompt(self, profile_id: str, item_id: str) -> str | None:
+        with self._db.session() as session:
+            item = Store(session).get_item(profile_id, item_id)
+            return None if item is None else item.prompt
+
+    def reveal_target(self, profile_id: str, item_id: str) -> tuple[str, tuple[str, ...]]:
+        """Show-the-answer-first. The caller then submits with `revealed_first=True`."""
+        with self._db.session() as session:
+            item = Store(session).get_item(profile_id, item_id)
+            if item is None:
+                raise not_found()
+            return item.target, item.accepted_alternatives
+
     def target_for_comparison(
         self, profile_id: str, attempt_id: str
     ) -> tuple[str, tuple[str, ...]]:

@@ -17,7 +17,7 @@ from bhaashekali.application.source_service import SourceService
 from bhaashekali.config import Settings
 from bhaashekali.domain.errors import BhaasheKaliError, ErrorCode
 from bhaashekali.domain.ids import utc_now
-from bhaashekali.domain.profiles import LearnerProfile
+from bhaashekali.domain.profiles import LearnerMode, LearnerProfile
 from bhaashekali.domain.sources import AccessBasis, SourceImportRequest, SourceKind
 from bhaashekali.storage.database import Database
 from bhaashekali.storage.migrations import upgrade_to_head
@@ -114,3 +114,23 @@ def ensure_demo_content(services: Services, profile: LearnerProfile) -> None:
     )
     services.sources.confirm(profile.id, source.id)
     services.lessons.build(profile.id, source.id)
+
+
+DEFAULT_HOUSEHOLD = (
+    ("Adult (independent)", LearnerMode.INDEPENDENT),
+    ("Adult (guided)", LearnerMode.GUIDED),
+    ("Child (play)", LearnerMode.PLAY),
+)
+
+
+def ensure_household(services: Services) -> list[LearnerProfile]:
+    """First run: three placeholder profiles, each with the prepared demo lesson."""
+    profiles = services.profiles.list()
+    if not profiles:
+        profiles = [
+            services.profiles.create(display_name=name, mode=mode)
+            for name, mode in DEFAULT_HOUSEHOLD
+        ]
+    for profile in profiles:
+        ensure_demo_content(services, profile)
+    return profiles

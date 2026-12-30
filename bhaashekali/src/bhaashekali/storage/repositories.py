@@ -46,6 +46,11 @@ class Store:
         rows = self.s.scalars(select(m.ProfileRow).order_by(m.ProfileRow.created_at))
         return [LearnerProfile.model_validate(r) for r in rows]
 
+    def rename_profile(self, profile_id: str, name: str) -> None:
+        self.s.execute(
+            update(m.ProfileRow).where(m.ProfileRow.id == profile_id).values(display_name=name)
+        )
+
     # ---- sources --------------------------------------------------------------------
     def add_source(self, source: Source) -> None:
         self.s.add(m.SourceRow(**source.model_dump(mode="python")))

@@ -17,15 +17,23 @@ class LessonService(ServiceBase):
         builder: LessonBuilder,
         learning: LearningSettings,
         clock: Clock = utc_now,
+        builder_is_remote: bool = False,
     ) -> None:
         super().__init__(db, clock)
         self._builder = builder
         self._learning = learning
+        self._builder_is_remote = builder_is_remote
 
     def build(self, profile_id: str, source_id: str) -> LearnerLesson:
         """Build from the latest confirmed version. Nothing is stored unless it validates."""
         with self._db.session() as session:
             store = Store(session)
+            profile = store.get_profile(profile_id)
+            if profile is None:
+                raise not_found()
+            if self._builder_is_remote and profile.is_child:
+                # Child (play) profile: no remote service ever sees its content.
+                raise not_allowed("this profile cannot use a remote service")
             source = store.get_source(profile_id, source_id)
             if source is None or source.status is SourceStatus.DELETED:
                 raise not_found()

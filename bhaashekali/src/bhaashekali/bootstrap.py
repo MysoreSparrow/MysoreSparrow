@@ -7,6 +7,7 @@ from bhaashekali.adapters.base import LessonBuilder, LLMProvider, STTProvider, T
 from bhaashekali.adapters.fake import FakeLLM, FakeSTT, FakeTTS, FixtureLessonBuilder
 from bhaashekali.adapters.llm_lesson_builder import LLMLessonBuilder
 from bhaashekali.adapters.ollama import OllamaLLM
+from bhaashekali.adapters.runpod import RunpodLLM
 from bhaashekali.application.attempt_service import AttemptService
 from bhaashekali.application.base import Clock
 from bhaashekali.application.health_service import HealthService
@@ -64,6 +65,16 @@ def build_providers(settings: Settings) -> Providers:
         assert m.llm_model  # guaranteed by settings validation
         llm = OllamaLLM(m.ollama_host, m.llm_model, m.llm_timeout_seconds)
         builder = LLMLessonBuilder(llm, repair_attempts=settings.reliability.output_repair_attempts)
+    elif m.llm_provider == "runpod":
+        assert m.llm_model and m.runpod_endpoint_id  # guaranteed by settings validation
+        assert settings.runpod_api_key is not None
+        llm = RunpodLLM(
+            m.runpod_endpoint_id,
+            m.llm_model,
+            settings.runpod_api_key.get_secret_value(),
+            m.llm_timeout_seconds,
+        )
+        builder = LLMLessonBuilder(llm, repair_attempts=settings.reliability.output_repair_attempts)
     else:
         llm, builder = FakeLLM(), FixtureLessonBuilder()
     return Providers(llm=llm, stt=FakeSTT(), tts=FakeTTS(), lesson_builder=builder)
@@ -86,7 +97,13 @@ def build_services(
         providers=providers,
         profiles=ProfileService(database, clock),
         sources=SourceService(database, settings.limits, clock),
-        lessons=LessonService(database, providers.lesson_builder, settings.learning, clock),
+        lessons=LessonService(
+            database,
+            providers.lesson_builder,
+            settings.learning,
+            clock,
+            builder_is_remote=providers.llm.capabilities.execution == "remote",
+        ),
         sessions=SessionService(database, clock),
         attempts=AttemptService(database, settings.limits, clock),
         reviews=ReviewService(database, settings.learning, settings.limits, clock),

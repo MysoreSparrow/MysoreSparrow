@@ -532,7 +532,9 @@ class SettingsPresenter:
                 privacy=(
                     "Local only: nothing leaves this computer."
                     if settings.privacy_mode.value == "local"
-                    else "Hybrid: named cloud services are allowed."
+                    else "Hybrid: lesson text from adult profiles may be sent to "
+                    + ", ".join(settings.enabled_remote_providers or ("no cloud service",))
+                    + ". The child profile never uses a cloud service."
                 ),
                 providers=(
                     f"Language model: {m.llm_provider}",

@@ -1,16 +1,44 @@
-# GPU and model hosting: RunPod (planned setup)
+# GPU and model hosting: Runpod
 
-Development happens in Claude Code cloud sessions. GPU work, model storage and model downloads
-happen on RunPod. Nothing here is built or tested against RunPod yet.
+Development happens in Claude Code cloud sessions. GPU work and model storage happen on Runpod.
+Spelling: Runpod (one capital), per Runpod's own docs.
 
-1. Prepaid credit only, small, no auto top-up (this is the spending cap).
-2. One European region. A Network Volume (about 50 GB) in that region holds model files.
-3. Serverless endpoint (vLLM template), 24 GB GPU, active workers 0, max workers 1, short idle
-   timeout, Network Volume attached, model `Qwen/Qwen2.5-7B-Instruct` to start (untested).
-4. API key in RunPod Settings, narrowest permissions. Saved through the secure form in the Claude
-   session, never pasted into chat or committed.
-5. Allow only `api.runpod.ai` in the session environment.
-6. App side: an OpenAI-compatible LLM adapter, privacy mode `hybrid` with `runpod` as the one
-   named remote provider. Child profile never uses a remote provider. Voice recordings are not
-   sent anywhere until the owner decides.
-7. Check the RunPod dashboard daily while experimenting; stop or delete anything idle.
+## Decisions (owner, 30 Dec 2026)
+- Claude Code + Runpod only for now. No Gemini, no Antigravity.
+- **Hybrid privacy approved**: adult lesson text may go to Runpod. The **child profile never
+  does** (enforced in `LessonService.build`, refused before any request). Voice recordings are
+  not sent anywhere until the owner decides separately.
+- Every Runpod write needs the owner's written approval first; spending is capped by a small
+  prepaid balance with no auto top-up.
+
+## What exists on the account (created 30 Dec 2026; not yet exercised)
+| Resource | Name | ID |
+|---|---|---|
+| Network volume, 30 GB, EU-RO-1, standard (about $2.70/month) | `bhaashekali-models` | `z7mhnr9kr7` |
+| Serverless template (Runpod Hub vLLM worker v2.33.1) | `bhaashekali-vllm` | `had18fl1rq` |
+| Serverless queue endpoint, RTX 4090 (`ADA_24`), 0 min / 1 max workers, idle 30 s | `bhaashekali-llm` | `gj4hqesc41vaos` |
+
+Model `Qwen/Qwen2.5-7B-Instruct`, context 8192, CUDA 13.0+ required by the worker. 4090 stock in
+EU-RO-1 read as MEDIUM on 30 Dec 2026. Nothing has been run on the endpoint: the first request
+starts a worker, downloads about 15 GB to the volume and bills that time. Template defaults
+`startJupyter` and `startSsh` to true; probably ignored for Serverless, unconfirmed.
+
+## Facts learned (read from Runpod's docs and API, 30 Dec 2026)
+- REST API v2 base is `https://api.runpod.io/v2`. The old `https://rest.runpod.io/v1` is retired
+  (the proxy answered 502 for it). Serverless endpoints are called at `https://api.runpod.ai/v2/<id>/`.
+- API keys are scoped per resource (`volumes:write`, `serverless:write`, `templates:write`,
+  `catalog:read`...). Key page: https://console.runpod.io/user/credentials
+- The console's **cached models** feature (model downloaded and cached free of worker billing)
+  cannot be set through the v2 API, so this setup uses a network volume instead.
+- The Runpod MCP server (`mcp.runpod.io`) is installed as a plugin but is not signed in here
+  (OAuth needs a browser). Work was done with direct API calls and a key.
+
+## App side
+`BHK_MODELS__LLM_PROVIDER=runpod` selects `adapters/runpod.py` (see `.env.example`). Settings
+refuse it unless privacy is hybrid, `runpod` is in `enabled_remote_providers`, and the endpoint id,
+model and key are set. The key is only ever sent to `api.runpod.ai`.
+
+## Housekeeping
+- Check the Runpod console daily while experimenting; delete anything idle.
+- Two API keys were pasted into chat on 30 Dec 2026. Revoke both and issue a clean key through
+  the secure credential form when setup is finished.

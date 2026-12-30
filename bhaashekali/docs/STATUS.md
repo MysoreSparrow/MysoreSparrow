@@ -9,14 +9,15 @@
 - Local server, loopback only, no public API docs, stable error contract.
 
 ## Not done
-1. Real language model for building lessons from arbitrary text. The Ollama adapter and the
-   LLM lesson builder are written and checked against a stand-in server only; they have not run
-   a stand-in server and once against a real `qwen2.5:3b` on a 4-core CPU container.
-   Real-model finding (30 Dec 2026): about 70-105 s per call on CPU; with required fields and a
-   worked example the model returns structurally complete lessons, but the validator rejected both
-   attempts for an answer leak. A 3B model is too weak and a CPU too slow: use a GPU-hosted 7B+
-   model (RunPod plan) and re-test. Kannada help is not model-generated.
-   Set `BHK_MODELS__LLM_PROVIDER=ollama` and `BHK_MODELS__LLM_MODEL=<tag>`.
+1. Real language model for building lessons from arbitrary text. The Ollama adapter, the Runpod
+   adapter and the LLM lesson builder are written and checked against stand-in servers only.
+   The builder ran once against a real `qwen2.5:3b` on a 4-core CPU container (30 Dec 2026):
+   about 70-105 s per call; the model returned structurally complete lessons but the validator
+   rejected both attempts for an answer leak. A 3B model is too weak and a CPU too slow, so the
+   plan is a GPU-hosted 7B model on Runpod (`docs/runbooks/runpod.md`). The Runpod endpoint exists
+   but has **never been called**; the first real request is still to do. Kannada help is not
+   model-generated.
+   Settings: `BHK_MODELS__LLM_PROVIDER=ollama|runpod` (see `.env.example`).
 2. Listening (text to speech) and speaking check (speech to text, "understood as").
 3. Login or other access control. Required before any exposure beyond this computer.
 4. Tests (paused), Windows and iPad runs, packaging for the family.

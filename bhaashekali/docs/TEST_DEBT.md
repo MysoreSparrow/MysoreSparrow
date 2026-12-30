@@ -11,4 +11,6 @@ Everything below is implemented, checked by throwaway walkthroughs and a browser
 | UI | presenter answer lock (excerpt locked until correct or reveal); feedback wording; error mapping (no technical text); HTML escaping; child library form hidden |
 | App | health endpoints; `/docs` is 404; non-loopback host refused; error body contract |
 | Ollama adapter + LLM builder | status mapping (404, timeout, down, 5xx, bad body); builder repair loop (one retry, then OUTPUT_INVALID); leaks and missing answer keys rejected; anchors/ids assigned by code; Kannada help always provisional; settings guard (local mode needs loopback Ollama; model required) |
+| Runpod adapter + remote guards | status mapping (401/403/404/429/5xx/400/redirect/timeout/transport/garbage), key never in messages, endpoint id validation, host fixed to api.runpod.ai; settings guards (needs hybrid, named provider, key, endpoint id, model; unknown provider refused); child profile refused before any request; secret hidden in repr |
 | Walkthroughs used instead | service walkthrough (45 checks), browser walkthrough (23 checks) and stand-in Ollama walkthrough (17 checks), run on Linux only; never run against a real model |
+| Runpod walkthrough | 39-check stand-in walkthrough (mock transport), Linux only; never run against the real Runpod endpoint |

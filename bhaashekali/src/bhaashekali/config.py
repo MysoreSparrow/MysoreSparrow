@@ -10,13 +10,14 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from bhaashekali.domain.contracts import SupportLevel
 
 MAX_DEFAULT_AUDIO_EXPIRY_HOURS = 24
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+KNOWN_REMOTE_PROVIDERS = frozenset({"runpod"})
 
 
 class PrivacyMode(StrEnum):
@@ -29,9 +30,10 @@ class _Section(BaseModel):
 
 
 class ModelSettings(_Section):
-    llm_provider: Literal["fake", "ollama"] = "fake"
+    llm_provider: Literal["fake", "ollama", "runpod"] = "fake"
     llm_model: str | None = None
     ollama_host: str = "http://127.0.0.1:11434"
+    runpod_endpoint_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{6,40}$")
     llm_timeout_seconds: float = Field(default=300.0, gt=0)
     stt_provider: Literal["fake", "faster_whisper"] = "fake"
     stt_model: str | None = None
@@ -51,6 +53,8 @@ class ModelSettings(_Section):
             )
             if provider != "fake" and not value
         ]
+        if self.llm_provider == "runpod" and not self.runpod_endpoint_id:
+            missing.append("runpod_endpoint_id")
         if missing:
             raise ValueError(f"real provider selected but {', '.join(missing)} is not set")
         return self
@@ -127,6 +131,8 @@ class Settings(BaseSettings):
     # Remote adapters must be named explicitly; there is no implicit cloud fallback.
     enabled_remote_providers: tuple[str, ...] = ()
     data_dir: Path = Path("data")
+    # Secret: read from BHK_RUNPOD_API_KEY or .env, never stored in code or printed.
+    runpod_api_key: SecretStr | None = None
 
     server: ServerSettings = ServerSettings()
     models: ModelSettings = ModelSettings()
@@ -143,4 +149,14 @@ class Settings(BaseSettings):
             host = urlsplit(self.models.ollama_host).hostname or ""
             if host not in LOOPBACK_HOSTS:
                 raise ValueError("local privacy mode needs Ollama on this computer (loopback)")
+        unknown = set(self.enabled_remote_providers) - KNOWN_REMOTE_PROVIDERS
+        if unknown:
+            raise ValueError(f"unknown remote provider(s): {', '.join(sorted(unknown))}")
+        if self.models.llm_provider == "runpod":
+            if self.privacy_mode is not PrivacyMode.HYBRID:
+                raise ValueError("the runpod language model needs hybrid privacy mode")
+            if "runpod" not in self.enabled_remote_providers:
+                raise ValueError("runpod must be named in enabled_remote_providers")
+            if self.runpod_api_key is None or not self.runpod_api_key.get_secret_value().strip():
+                raise ValueError("runpod is selected but runpod_api_key is not set")
         return self

@@ -10,6 +10,9 @@ Error messages never include the key or the response body.
 """
 
 import re
+import time
+from collections.abc import Callable
+from typing import Any
 
 import httpx
 
@@ -19,6 +22,11 @@ from bhaashekali.domain.errors import BhaasheKaliError, ErrorCode
 
 RUNPOD_API_BASE = "https://api.runpod.ai/v2"
 ENDPOINT_ID_PATTERN = re.compile(r"^[A-Za-z0-9]{6,40}$")
+# The worker scales to zero after its idle timeout (30 s on our endpoint) and a cold start can
+# outlast the gateway (about 300 s), which drops the job. So a tiny message goes first whenever
+# the worker may have gone cold, and the real request is only sent once that has been answered.
+WARM_FOR_SECONDS = 20.0
+WARM_UP_ATTEMPTS = 3
 
 
 class RunpodLLM:
@@ -30,6 +38,8 @@ class RunpodLLM:
         timeout_seconds: float,
         client: httpx.Client | None = None,
         base_url: str = RUNPOD_API_BASE,
+        clock: Callable[[], float] = time.monotonic,
+        warm_up_attempts: int = WARM_UP_ATTEMPTS,
     ) -> None:
         if not ENDPOINT_ID_PATTERN.fullmatch(endpoint_id):
             raise BhaasheKaliError(
@@ -42,6 +52,9 @@ class RunpodLLM:
         self._headers = {"Authorization": f"Bearer {api_key.strip()}"}
         # Redirects are never followed, so the key cannot be forwarded to another host.
         self._client = client or httpx.Client(timeout=timeout_seconds, follow_redirects=False)
+        self._clock = clock
+        self._warm_up_attempts = max(1, warm_up_attempts)
+        self._last_answer_at: float | None = None
 
     @property
     def capabilities(self) -> ProviderCapabilities:
@@ -54,6 +67,7 @@ class RunpodLLM:
         )
 
     def generate(self, request: LLMRequest) -> LLMResult:
+        self._warm_up_if_cold()
         payload: dict[str, object] = {
             "model": self._model,
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
@@ -65,6 +79,46 @@ class RunpodLLM:
                 "type": "json_schema",
                 "json_schema": {"name": "output", "schema": request.json_schema, "strict": True},
             }
+        data = self._send(payload)
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise BhaasheKaliError(ErrorCode.OUTPUT_INVALID, "unreadable runpod response") from exc
+        if not isinstance(content, str):
+            raise BhaasheKaliError(ErrorCode.OUTPUT_INVALID, "runpod content is not text")
+        usage = data.get("usage")
+        usage = usage if isinstance(usage, dict) else {}
+        return LLMResult(
+            content=content,
+            model=self._model,
+            input_tokens=usage.get("prompt_tokens"),
+            output_tokens=usage.get("completion_tokens"),
+        )
+
+    def _warm_up_if_cold(self) -> None:
+        last = self._last_answer_at
+        if last is not None and self._clock() - last < WARM_FOR_SECONDS:
+            return
+        ping: dict[str, object] = {
+            "model": self._model,
+            "messages": [{"role": "user", "content": "Reply with the single word: ok"}],
+            "max_tokens": 4,
+            "temperature": 0,
+            "stream": False,
+        }
+        for attempt in range(self._warm_up_attempts):
+            try:
+                self._send(ping)
+                return
+            except BhaasheKaliError as error:
+                # Only "still starting" is worth waiting for; a bad key or endpoint is not.
+                if error.code is not ErrorCode.PROVIDER_TIMEOUT or (
+                    attempt == self._warm_up_attempts - 1
+                ):
+                    raise
+
+    def _send(self, payload: dict[str, object]) -> dict[str, Any]:
+        """One HTTP exchange with Runpod. Maps every failure to a stable error code."""
         try:
             response = self._client.post(self._url, json=payload, headers=self._headers)
         except httpx.TimeoutException as exc:
@@ -87,16 +141,9 @@ class RunpodLLM:
             raise BhaasheKaliError(ErrorCode.INTERNAL_ERROR, f"runpod rejected request {status}")
         try:
             data = response.json()
-            content = data["choices"][0]["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
+        except ValueError as exc:
             raise BhaasheKaliError(ErrorCode.OUTPUT_INVALID, "unreadable runpod response") from exc
-        if not isinstance(content, str):
-            raise BhaasheKaliError(ErrorCode.OUTPUT_INVALID, "runpod content is not text")
-        usage = data.get("usage") if isinstance(data, dict) else None
-        usage = usage if isinstance(usage, dict) else {}
-        return LLMResult(
-            content=content,
-            model=self._model,
-            input_tokens=usage.get("prompt_tokens"),
-            output_tokens=usage.get("completion_tokens"),
-        )
+        if not isinstance(data, dict):
+            raise BhaasheKaliError(ErrorCode.OUTPUT_INVALID, "unreadable runpod response")
+        self._last_answer_at = self._clock()
+        return data

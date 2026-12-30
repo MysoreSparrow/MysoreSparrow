@@ -95,6 +95,13 @@ def _describe(issue: LessonIssue, position_of: dict[str, int]) -> str:
             " Fix: the expected answer must be exactly the word(s) removed from the source "
             "sentence, so that filling the blank gives back the source sentence."
         )
+    if issue.code is LessonIssueCode.EXACT_WITHOUT_BLANK:
+        advice = (
+            ' Fix: use grading "accepted_alternatives" and list the real alternative answers for '
+            'a question about meaning; use "rubric" for open answers.'
+        )
+    if issue.code is LessonIssueCode.MISSING_HINT:
+        advice = " Fix: add one or two short hints that help without stating the answer."
     return f"{where}{issue.code.value}: {issue.message}.{advice}"
 
 
@@ -113,7 +120,8 @@ in the prompt, and set "context" to null: never repeat the full sentence there. 
 answer is exactly the missing word(s), copied from the source sentence.
 - comprehension_check, guided_practice, independent_production and swiss_transfer need: expected, \
 grading, rationale, and 1 to 3 hints. An explanation step has no answer and no hints.
-- grading "exact" only for one short fixed word. Use "accepted_alternatives" for meaning answers \
+- grading "exact" ONLY for a fill-in-the-blank step (a prompt with ________). Never for a \
+question about meaning. Use "accepted_alternatives" for meaning answers \
 and list real alternatives. Use "rubric" for open answers and give 2 to 4 short rubric criteria.
 - "sentence" is the number of the source sentence the step uses; use null if none.
 - Write prompts, explanations, rationales and hints in plain ENGLISH. Use French only for the \

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from bhaashekali.domain.lessons import (
     ANSWER_REQUIRED,
     ContentOrigin,
+    GradingPolicy,
     LearnerStep,
     LessonDraft,
     StepType,
@@ -38,6 +39,8 @@ class LessonIssueCode(StrEnum):
     NO_TRANSFER_STEP = "no_transfer_step"
     ANSWER_LEAK = "answer_leak"
     CLOZE_KEY_MISMATCH = "cloze_key_mismatch"
+    EXACT_WITHOUT_BLANK = "exact_without_blank"
+    MISSING_HINT = "missing_hint"
     HINT_REVEALS_ANSWER = "hint_reveals_answer"
     CROSS_STEP_LEAK = "cross_step_leak"
     TOO_MANY_REVIEW_CANDIDATES = "too_many_review_candidates"
@@ -144,6 +147,21 @@ def validate_draft(
                 if any(_contains(text, secret) for secret in secrets):
                     add(LessonIssueCode.ANSWER_LEAK, step.id, "answer appears in learner text")
                     break
+            has_blank = any(
+                _BLANK.search(text)
+                for text in [
+                    learner.prompt,
+                    *([learner.context_text] if learner.context_text else []),
+                ]
+            )
+            if step.answer.grading_policy is GradingPolicy.EXACT and not has_blank:
+                add(
+                    LessonIssueCode.EXACT_WITHOUT_BLANK,
+                    step.id,
+                    "exact grading only fits a fill-in-the-blank answer",
+                )
+            if not step.hints:
+                add(LessonIssueCode.MISSING_HINT, step.id, "an answer step needs at least one hint")
             if learner.origin is ContentOrigin.SOURCE_DERIVED:
                 restored = _cloze_key_restores_source(
                     [learner.prompt, *([learner.context_text] if learner.context_text else [])],

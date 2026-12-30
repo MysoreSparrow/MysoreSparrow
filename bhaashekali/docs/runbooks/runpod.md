@@ -64,3 +64,11 @@ model and key are set. The key is only ever sent to `api.runpod.ai`.
 - Check the Runpod console daily while experimenting; delete anything idle.
 - Two API keys were pasted into chat on 30 Dec 2026. Revoke both and issue a clean key through
   the secure credential form when setup is finished.
+
+## Retest with the stricter rules and warm-up (30 Dec 2026)
+- Model Qwen/Qwen2.5-7B-Instruct, built through the app adapter (warm-up inside the adapter).
+- First call took 101 s because it included the warm-up (the worker was cold) and then the real request; the repair call took 15 s. The warm-up did its job: the real request was not lost.
+- Result: **no lesson built** (OUTPUT_INVALID after one repair, 116 s in all). The first draft passed the new hint rule and the exact-grading rule on four of its steps. The repair fixed step 4 but left the two Swiss-transfer steps (6 and 7) unchanged: it quotes the very sentence that holds the answer, and grades exact on a question about meaning.
+- Also seen: step 1 key was "a rendez-vous", step 2 key "is possible": poor answer keys that the rules alone do not catch. The approval step exists for this.
+- Conclusion: the 7B model does not reliably satisfy the rules in one repair. Options (each needs the owner's decision): allow a second repair, try a larger model (for example a 14B model quantised to fit 24 GB), or simplify the lesson shape. No change made.
+

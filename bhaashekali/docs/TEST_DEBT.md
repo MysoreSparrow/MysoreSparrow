@@ -10,4 +10,5 @@ Everything below is implemented, checked by throwaway walkthroughs and a browser
 | Services | profile isolation; child import refused, prepared install allowed; confirm/correct/stale; idempotency (same key, different answer refused); hints in order and counted once; reveal once; progress levels; review submit/resolve; daily cap; early retry not counted |
 | UI | presenter answer lock (excerpt locked until correct or reveal); feedback wording; error mapping (no technical text); HTML escaping; child library form hidden |
 | App | health endpoints; `/docs` is 404; non-loopback host refused; error body contract |
-| Walkthroughs used instead | service walkthrough (45 checks) and browser walkthrough (23 checks), run on Linux only |
+| Ollama adapter + LLM builder | status mapping (404, timeout, down, 5xx, bad body); builder repair loop (one retry, then OUTPUT_INVALID); leaks and missing answer keys rejected; anchors/ids assigned by code; Kannada help always provisional; settings guard (local mode needs loopback Ollama; model required) |
+| Walkthroughs used instead | service walkthrough (45 checks), browser walkthrough (23 checks) and stand-in Ollama walkthrough (17 checks), run on Linux only; never run against a real model |

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 from bhaashekali.adapters.base import LessonBuilder, LLMProvider, STTProvider, TTSProvider
 from bhaashekali.adapters.fake import FakeLLM, FakeSTT, FakeTTS, FixtureLessonBuilder
+from bhaashekali.adapters.llm_lesson_builder import LLMLessonBuilder
+from bhaashekali.adapters.ollama import OllamaLLM
 from bhaashekali.application.attempt_service import AttemptService
 from bhaashekali.application.base import Clock
 from bhaashekali.application.health_service import HealthService
@@ -50,19 +52,21 @@ class Services:
 
 def build_providers(settings: Settings) -> Providers:
     m = settings.models
-    for kind, provider in (
-        ("llm", m.llm_provider),
-        ("stt", m.stt_provider),
-        ("tts", m.tts_provider),
-    ):
+    for kind, provider in (("stt", m.stt_provider), ("tts", m.tts_provider)):
         if provider != "fake":
             raise BhaasheKaliError(
                 ErrorCode.PROVIDER_NOT_CONFIGURED,
                 f"{kind} provider {provider!r} is selected but its adapter is not built yet",
             )
-    return Providers(
-        llm=FakeLLM(), stt=FakeSTT(), tts=FakeTTS(), lesson_builder=FixtureLessonBuilder()
-    )
+    llm: LLMProvider
+    builder: LessonBuilder
+    if m.llm_provider == "ollama":
+        assert m.llm_model  # guaranteed by settings validation
+        llm = OllamaLLM(m.ollama_host, m.llm_model, m.llm_timeout_seconds)
+        builder = LLMLessonBuilder(llm, repair_attempts=settings.reliability.output_repair_attempts)
+    else:
+        llm, builder = FakeLLM(), FixtureLessonBuilder()
+    return Providers(llm=llm, stt=FakeSTT(), tts=FakeTTS(), lesson_builder=builder)
 
 
 def open_database(settings: Settings) -> Database:

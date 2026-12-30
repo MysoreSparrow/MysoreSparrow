@@ -9,8 +9,9 @@
 - Local server, loopback only, no public API docs, stable error contract.
 
 ## Not done
-1. Real language model for building lessons from arbitrary text (only the fixed demo passage
-   builds today). Needs Ollama and a model, tested on the family laptop.
+1. Real language model for building lessons from arbitrary text. The Ollama adapter and the
+   LLM lesson builder are written and checked against a stand-in server only; they have not run
+   against a real model. Set `BHK_MODELS__LLM_PROVIDER=ollama` and `BHK_MODELS__LLM_MODEL=<tag>`.
 2. Listening (text to speech) and speaking check (speech to text, "understood as").
 3. Login or other access control. Required before any exposure beyond this computer.
 4. Tests (paused), Windows and iPad runs, packaging for the family.

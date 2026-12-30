@@ -8,6 +8,7 @@ configuration error, never a reason to fall back to another provider.
 from enum import StrEnum
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,6 +32,7 @@ class ModelSettings(_Section):
     llm_provider: Literal["fake", "ollama"] = "fake"
     llm_model: str | None = None
     ollama_host: str = "http://127.0.0.1:11434"
+    llm_timeout_seconds: float = Field(default=300.0, gt=0)
     stt_provider: Literal["fake", "faster_whisper"] = "fake"
     stt_model: str | None = None
     stt_device: Literal["cpu", "cuda", "auto"] = "cpu"
@@ -137,4 +139,8 @@ class Settings(BaseSettings):
     def _local_mode_has_no_remote_providers(self) -> "Settings":
         if self.privacy_mode is PrivacyMode.LOCAL and self.enabled_remote_providers:
             raise ValueError("local privacy mode cannot enable remote providers")
+        if self.privacy_mode is PrivacyMode.LOCAL and self.models.llm_provider == "ollama":
+            host = urlsplit(self.models.ollama_host).hostname or ""
+            if host not in LOOPBACK_HOSTS:
+                raise ValueError("local privacy mode needs Ollama on this computer (loopback)")
         return self

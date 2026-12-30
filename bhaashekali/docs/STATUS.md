@@ -29,4 +29,4 @@
 - Lessons written by a model (Ollama or Runpod) are saved as drafts. An adult opens Library, shows the answers, and approves or deletes the draft. Drafts cannot be started and are never offered to the child profile. The built-in demo builder still produces ready lessons.
 - Lesson checks now also reject exact grading on a question about meaning and any answer step without a hint.
 - The Runpod adapter sends a tiny message first when the worker may have gone cold, retrying only on timeouts, so a cold start cannot lose the real request.
-- Not yet run against the real endpoint after these changes.
+- Not yet run against the real endpoint after these changes.- Real endpoint now runs Qwen2.5-14B-Instruct-AWQ: builds a lesson that passes the stricter rules (126.6 s cold, about 10 s per call warm). The 7B model did not. Answer keys still need an adult's check.

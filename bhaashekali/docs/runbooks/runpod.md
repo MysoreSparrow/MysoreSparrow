@@ -72,3 +72,11 @@ model and key are set. The key is only ever sent to `api.runpod.ai`.
 - Also seen: step 1 key was "a rendez-vous", step 2 key "is possible": poor answer keys that the rules alone do not catch. The approval step exists for this.
 - Conclusion: the 7B model does not reliably satisfy the rules in one repair. Options (each needs the owner's decision): allow a second repair, try a larger model (for example a 14B model quantised to fit 24 GB), or simplify the lesson shape. No change made.
 
+## Larger model: Qwen/Qwen2.5-14B-Instruct-AWQ (30 Dec 2026)
+- The endpoint `bhaashekali-llm` (`gj4hqesc41vaos`) was patched directly: env MODEL_NAME=Qwen/Qwen2.5-14B-Instruct-AWQ and QUANTIZATION=awq (the other four values unchanged). A template change would not have reached the endpoint: the docs say a template is a one-time snapshot. The template `bhaashekali-vllm` still says the 7B model.
+- To go back to the 7B model: PATCH the endpoint env with MODEL_NAME=Qwen/Qwen2.5-7B-Instruct and without QUANTIZATION.
+- Retest through the app adapter: **built in 126.6 s** including the cold start and warm-up (first call 116.6 s, one repair call 10.0 s). The 7B model failed the same rules.
+- Rules respected: exact grading only on the fill-in-the-blank step ("mardi matin", correct), a hint on every answer step, no answer leaks.
+- Quality still modest: step 1 key "making an appointment" has no alternatives, so "to make an appointment" would be graded uncertain (honest, but unhelpful); step 2 key "confirming a specific time" does not fit the sentence (it asks whether Tuesday morning is possible); the Swiss-transfer scene is generic; no review items produced. The adult approval step is where these get caught.
+- The volume now holds both models (about 25 GB of 30 GB).
+

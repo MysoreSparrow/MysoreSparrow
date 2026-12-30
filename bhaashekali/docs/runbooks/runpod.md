@@ -33,6 +33,20 @@ starts a worker, downloads about 15 GB to the volume and bills that time. Templa
 - The Runpod MCP server (`mcp.runpod.io`) is installed as a plugin but is not signed in here
   (OAuth needs a browser). Work was done with direct API calls and a key.
 
+## First real runs (30 Dec 2026, Qwen2.5-7B-Instruct on one RTX 4090, EU-RO-1)
+- Cold start (worker start to "vLLM is healthy"): about 4 minutes the first time, including the
+  model download to the volume. The app's sync OpenAI-route request is dropped near 300 s, so a
+  cold start can exceed it: the first attempt failed that way and the queued job was lost.
+- Warm: about 18 s for a lesson of about 1,000 output tokens (about 60 tokens/s), measured once.
+- Quality: structurally complete English-prompt lessons with plausible answers, but in both
+  attempts of two runs the fill-in-the-blank steps repeated the full sentence in `context`, which
+  the answer-leak check rightly rejected. No lesson was accepted yet. Fix made (not yet re-tested
+  against the real endpoint): rule in the prompt plus step-specific repair feedback.
+- Cost so far: about $0.20 of the $25 balance, including the cold start and the volume.
+- Odd: the endpoint lists up to 3 workers (idle/throttled/initializing) although max is 1; the
+  balance stopped dropping, so the idle ones were not billing noticeably. Unexplained.
+- Idea not done: a warm-up request before the real one, so the app never waits through a cold start.
+
 ## App side
 `BHK_MODELS__LLM_PROVIDER=runpod` selects `adapters/runpod.py` (see `.env.example`). Settings
 refuse it unless privacy is hybrid, `runpod` is in `enabled_remote_providers`, and the endpoint id,

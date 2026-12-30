@@ -14,9 +14,10 @@
    The builder ran once against a real `qwen2.5:3b` on a 4-core CPU container (30 Dec 2026):
    about 70-105 s per call; the model returned structurally complete lessons but the validator
    rejected both attempts for an answer leak. A 3B model is too weak and a CPU too slow, so the
-   plan is a GPU-hosted 7B model on Runpod (`docs/runbooks/runpod.md`). The Runpod endpoint exists
-   but has **never been called**; the first real request is still to do. Kannada help is not
-   model-generated.
+   plan is a GPU-hosted 7B model on Runpod (`docs/runbooks/runpod.md`). The Runpod endpoint was
+   called for the first time on 30 Dec 2026 (see "First real runs" in that file): the 7B model
+   gave complete lessons, but fill-in-the-blank steps leaked their answers and no lesson has been
+   accepted yet. Kannada help is not model-generated.
    Settings: `BHK_MODELS__LLM_PROVIDER=ollama|runpod` (see `.env.example`).
 2. Listening (text to speech) and speaking check (speech to text, "understood as").
 3. Login or other access control. Required before any exposure beyond this computer.

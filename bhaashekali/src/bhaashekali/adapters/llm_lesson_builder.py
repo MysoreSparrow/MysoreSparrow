@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from bhaashekali.adapters.base import ChatMessage, LessonBuildRequest, LLMProvider, LLMRequest
 from bhaashekali.domain.errors import BhaasheKaliError, ErrorCode
 from bhaashekali.domain.ids import new_id
-from bhaashekali.domain.lesson_validation import validate_draft
+from bhaashekali.domain.lesson_validation import LessonIssue, LessonIssueCode, validate_draft
 from bhaashekali.domain.lessons import (
     ANSWER_REQUIRED,
     AnswerKey,
@@ -80,6 +80,19 @@ class ModelLesson(_Out):
     review_items: list[ModelReviewItem] = Field(default_factory=list)
 
 
+_LEAK_ADVICE = (
+    " Fix: remove the answer from the learner-visible text; for a fill-in-the-blank step set "
+    '"context" to null because the prompt already shows the sentence with ________.'
+)
+
+
+def _describe(issue: LessonIssue, position_of: dict[str, int]) -> str:
+    """Feedback for the repair attempt: name the step so the model can fix the right one."""
+    where = f"step {position_of[issue.step_id]}: " if issue.step_id in position_of else ""
+    advice = _LEAK_ADVICE if issue.code is LessonIssueCode.ANSWER_LEAK else ""
+    return f"{where}{issue.code.value}: {issue.message}.{advice}"
+
+
 SYSTEM_PROMPT = """You write short French practice lessons for an adult learner who lives in Vaud, \
 Switzerland (tasks at level A1 to A2). You receive the learner's confirmed source text, split into \
 numbered sentences. Build ONE lesson that uses only the ideas and words of that text, plus one or \
@@ -90,7 +103,8 @@ swiss_transfer (you may add a second swiss_transfer). 5 to 7 steps.
 
 Hard rules:
 - NEVER write an answer inside any prompt, context, explanation, help text or hint. Hints must \
-help without stating the answer. In a fill-in-the-blank, replace the missing word with ________.
+help without stating the answer. In a fill-in-the-blank, replace the missing word with ________ \
+in the prompt, and set "context" to null: never repeat the full sentence there.
 - comprehension_check, guided_practice, independent_production and swiss_transfer need: expected, \
 grading, rationale, and 1 to 3 hints. An explanation step has no answer and no hints.
 - grading "exact" only for one short fixed word. Use "accepted_alternatives" for meaning answers \
@@ -172,7 +186,8 @@ class LLMLessonBuilder:
                 )
                 if not issues:
                     return draft
-                problems = [f"{i.code.value}: {i.message}" for i in issues]
+                position_of = {step.id: step.position for step in draft.steps}
+                problems = [_describe(i, position_of) for i in issues]
             if attempt < self._repairs:
                 messages = [
                     *messages,

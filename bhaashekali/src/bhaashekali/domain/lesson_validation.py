@@ -4,6 +4,7 @@ These verify shape, anchors and answer-key hygiene. They cannot establish that t
 French or Kannada is correct; that needs a reviewer.
 """
 
+import re
 from collections.abc import Sequence
 from enum import StrEnum
 
@@ -21,6 +22,8 @@ from bhaashekali.domain.sources import SourceSegment, SourceVersion
 
 # Shorter normalised answers (e.g. "a") would match inside ordinary words.
 _MIN_LEAK_LENGTH = 3
+_BLANK = re.compile(r"_{3,}")
+_CLOZE_CONTEXT_WORDS = 2
 _NEVER_SHOWN_ELSEWHERE = frozenset({StepType.INDEPENDENT_PRODUCTION, StepType.SWISS_TRANSFER})
 
 
@@ -34,6 +37,7 @@ class LessonIssueCode(StrEnum):
     NO_SOURCE_LINK = "no_source_link"
     NO_TRANSFER_STEP = "no_transfer_step"
     ANSWER_LEAK = "answer_leak"
+    CLOZE_KEY_MISMATCH = "cloze_key_mismatch"
     HINT_REVEALS_ANSWER = "hint_reveals_answer"
     CROSS_STEP_LEAK = "cross_step_leak"
     TOO_MANY_REVIEW_CANDIDATES = "too_many_review_candidates"
@@ -54,6 +58,33 @@ def _contains(haystack: str, needle: str) -> bool:
     if len(normalised_needle) < _MIN_LEAK_LENGTH:
         return False
     return f" {normalised_needle} " in f" {normalise_answer(haystack)} "
+
+
+def _cloze_key_restores_source(
+    texts: Sequence[str], expected: str, source_text: str
+) -> bool | None:
+    """For a fill-in-the-blank, filling the blank with the key must reproduce the source text.
+
+    Looks at the words next to the blank (text after a ':' is the sentence itself, the part
+    before is an instruction). Returns None when there is no blank to check.
+    """
+    source = f" {normalise_answer(source_text)} "
+    checked = False
+    for text in texts:
+        match = _BLANK.search(text)
+        if match is None:
+            continue
+        checked = True
+        before = normalise_answer(text[: match.start()].rsplit(":", 1)[-1]).split()
+        after = normalise_answer(text[match.end() :]).split()
+        words = [
+            *before[-_CLOZE_CONTEXT_WORDS:],
+            *normalise_answer(expected).split(),
+            *after[:_CLOZE_CONTEXT_WORDS],
+        ]
+        if f" {' '.join(words)} " in source:
+            return True
+    return False if checked else None
 
 
 def _visible_texts(step: LearnerStep) -> list[str]:
@@ -113,6 +144,18 @@ def validate_draft(
                 if any(_contains(text, secret) for secret in secrets):
                     add(LessonIssueCode.ANSWER_LEAK, step.id, "answer appears in learner text")
                     break
+            if learner.origin is ContentOrigin.SOURCE_DERIVED:
+                restored = _cloze_key_restores_source(
+                    [learner.prompt, *([learner.context_text] if learner.context_text else [])],
+                    step.answer.expected,
+                    version.confirmed_text,
+                )
+                if restored is False:
+                    add(
+                        LessonIssueCode.CLOZE_KEY_MISMATCH,
+                        step.id,
+                        "the answer key does not restore the source sentence when put in the blank",
+                    )
             for hint in step.hints:
                 if any(_contains(hint, secret) for secret in secrets):
                     add(LessonIssueCode.HINT_REVEALS_ANSWER, step.id, "a hint states the answer")

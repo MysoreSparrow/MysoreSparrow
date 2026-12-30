@@ -45,6 +45,14 @@ starts a worker, downloads about 15 GB to the volume and bills that time. Templa
 - Cost so far: about $0.20 of the $25 balance, including the cold start and the volume.
 - Odd: the endpoint lists up to 3 workers (idle/throttled/initializing) although max is 1; the
   balance stopped dropping, so the idle ones were not billing noticeably. Unexplained.
+- **Accepted lesson, but one wrong key.** After the prompt fix the 7B model produced a lesson
+  that passed every check in one 16 s call (warm). Reading it showed step 3 asking to complete
+  "Je voudrais ________." with the key "vouloir faire quelque chose" (exact grading): a correct
+  learner would be marked wrong. The leak checks cannot see this. Added `CLOZE_KEY_MISMATCH`
+  (key in the blank must restore a source sentence); the saved real lesson is now rejected with
+  step 3 named. Not yet re-run on the endpoint. Still unchecked by code: hints that point the wrong
+  way, "Swiss" steps that only swap the day, no review items. An adult must approve generated
+  lessons before a learner sees them (not built yet).
 - Idea not done: a warm-up request before the real one, so the app never waits through a cold start.
 
 ## App side

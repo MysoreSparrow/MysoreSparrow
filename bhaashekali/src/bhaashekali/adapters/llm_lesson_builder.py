@@ -90,6 +90,11 @@ def _describe(issue: LessonIssue, position_of: dict[str, int]) -> str:
     """Feedback for the repair attempt: name the step so the model can fix the right one."""
     where = f"step {position_of[issue.step_id]}: " if issue.step_id in position_of else ""
     advice = _LEAK_ADVICE if issue.code is LessonIssueCode.ANSWER_LEAK else ""
+    if issue.code is LessonIssueCode.CLOZE_KEY_MISMATCH:
+        advice = (
+            " Fix: the expected answer must be exactly the word(s) removed from the source "
+            "sentence, so that filling the blank gives back the source sentence."
+        )
     return f"{where}{issue.code.value}: {issue.message}.{advice}"
 
 
@@ -104,7 +109,8 @@ swiss_transfer (you may add a second swiss_transfer). 5 to 7 steps.
 Hard rules:
 - NEVER write an answer inside any prompt, context, explanation, help text or hint. Hints must \
 help without stating the answer. In a fill-in-the-blank, replace the missing word with ________ \
-in the prompt, and set "context" to null: never repeat the full sentence there.
+in the prompt, and set "context" to null: never repeat the full sentence there. The expected \
+answer is exactly the missing word(s), copied from the source sentence.
 - comprehension_check, guided_practice, independent_production and swiss_transfer need: expected, \
 grading, rationale, and 1 to 3 hints. An explanation step has no answer and no hints.
 - grading "exact" only for one short fixed word. Use "accepted_alternatives" for meaning answers \

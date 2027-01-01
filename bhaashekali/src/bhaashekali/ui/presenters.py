@@ -117,7 +117,6 @@ class HubPresenter:
                 )
                 for item in self._s.lessons.list(profile_id)
             )
-            tutor = profile.tutor_character.value.replace("_", " ").title()
             return HubView(
                 name=profile.display_name,
                 headline=headline,
@@ -126,9 +125,9 @@ class HubPresenter:
                     {LearnerMode.PLAY: "Play", LearnerMode.GUIDED: "Guided"}.get(
                         profile.mode, "Independent"
                     ),
-                    f"Tutor: {tutor}",
                     f"Help: {profile.support_level.value}",
                 ),
+                tutor=profile.tutor_character.value,
                 due_count=len(self._s.reviews.due(profile_id)),
                 lessons=lessons,
                 note=copy.PLAY_NOTE if profile.is_child else None,

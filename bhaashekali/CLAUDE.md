@@ -18,6 +18,9 @@ uv run ruff format src && uv run ruff check src && uv run mypy src
 - Local mode must not call cloud providers. A configured-but-unbuilt provider is a visible
   `PROVIDER_NOT_CONFIGURED` error, never a silent fallback.
 - Tutors are original characters. No real person's name, likeness or voice (CR-02).
+- Hybrid privacy (owner, 30 Dec 2026): adult lesson text and adult voice recordings may go to
+  Runpod only, when `BHK_PRIVACY_MODE=hybrid` and the provider is in `enabled_remote_providers`.
+  The child profile never uses any cloud service, so it is text-only and has no voice features.
 - Profiles are isolated. Child (play) profile: prepared content only, no open chat, no importing,
   no kept recordings, parent lock.
 - No agent framework, vector database or new frontend without an ADR.
@@ -25,7 +28,13 @@ uv run ruff format src && uv run ruff check src && uv run mypy src
 - Ask before large downloads, spend, firewall/trust changes or deployment.
 - Never claim tests ran unless they ran. Never claim Windows or iPad results that were not seen.
 
-## Tests are paused (owner instruction)
-Do not write new tests until the owner lifts the pause. Run lint and types as regression checks,
-verify new code by hand or throwaway scripts, and record each untested area in
-`docs/TEST_DEBT.md`.
+## Tests (owner, 1 Jan 2027)
+The pause is lifted **at the end of the current build**: until then verify by throwaway scripts,
+keep lint and types clean, and record untested areas in `docs/TEST_DEBT.md`. Then write lean kept
+tests for the rules above first.
+
+## Standing approvals (owner, 1 Jan 2027)
+- Runpod testing up to 3 dollars in total without asking each time; stop and ask before more.
+  Report the total spent. Runpod keys are used from memory only, never written to a file.
+- Hosting target: a small cloud server with a persistent disk, calling Runpod for models.
+  Creating accounts, paying and the final deploy still need the owner.

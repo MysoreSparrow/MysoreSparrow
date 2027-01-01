@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 
 from bhaashekali.adapters.base import LLMRequest, LLMResult
+from bhaashekali.adapters.remote import post_json
 from bhaashekali.domain.contracts import Language, ProviderCapabilities
 from bhaashekali.domain.errors import BhaasheKaliError, ErrorCode
 
@@ -118,32 +119,13 @@ class RunpodLLM:
                     raise
 
     def _send(self, payload: dict[str, object]) -> dict[str, Any]:
-        """One HTTP exchange with Runpod. Maps every failure to a stable error code."""
-        try:
-            response = self._client.post(self._url, json=payload, headers=self._headers)
-        except httpx.TimeoutException as exc:
-            raise BhaasheKaliError(ErrorCode.PROVIDER_TIMEOUT, "runpod timed out") from exc
-        except httpx.TransportError as exc:
-            raise BhaasheKaliError(ErrorCode.PROVIDER_TIMEOUT, "runpod is not reachable") from exc
-        status = response.status_code
-        if status in (401, 403):
-            raise BhaasheKaliError(
-                ErrorCode.PROVIDER_NOT_CONFIGURED, "runpod rejected the api key or its permissions"
-            )
-        if status == 404:
-            raise BhaasheKaliError(
-                ErrorCode.PROVIDER_NOT_CONFIGURED,
-                "runpod endpoint not found: check the endpoint id",
-            )
-        if status == 429 or status >= 500:
-            raise BhaasheKaliError(ErrorCode.PROVIDER_TIMEOUT, f"runpod error {status}")
-        if status >= 300:
-            raise BhaasheKaliError(ErrorCode.INTERNAL_ERROR, f"runpod rejected request {status}")
-        try:
-            data = response.json()
-        except ValueError as exc:
-            raise BhaasheKaliError(ErrorCode.OUTPUT_INVALID, "unreadable runpod response") from exc
-        if not isinstance(data, dict):
-            raise BhaasheKaliError(ErrorCode.OUTPUT_INVALID, "unreadable runpod response")
+        data = post_json(
+            self._client,
+            self._url,
+            self._headers,
+            payload,
+            name="runpod",
+            not_found_hint="check the endpoint id",
+        )
         self._last_answer_at = self._clock()
         return data

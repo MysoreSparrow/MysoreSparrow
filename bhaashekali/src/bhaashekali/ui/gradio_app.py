@@ -2,11 +2,13 @@
 
 import json
 import os
+from pathlib import Path
 from typing import Any
 
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")  # a private, local-first app
 
 import gradio as gr
+import numpy as np
 from fastapi import FastAPI
 
 from bhaashekali.bootstrap import Services, ensure_household
@@ -19,6 +21,7 @@ from bhaashekali.ui.presenters import (
     ProgressPresenter,
     ReviewPresenter,
     SettingsPresenter,
+    VoicePresenter,
 )
 from bhaashekali.ui.theme import CSS, MOOD_BY_MODE, SET_MOOD_JS
 from bhaashekali.ui.views import LearnScreen, Result, ReviewFeedback
@@ -42,6 +45,7 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
     hub, library = HubPresenter(services), LibraryPresenter(services)
     learn, review = LearnPresenter(services), ReviewPresenter(services)
     progress, settings = ProgressPresenter(services), SettingsPresenter(services)
+    voice = VoicePresenter(services)
 
     with gr.Blocks(title=f"{copy.APP_NAME}", analytics_enabled=False) as demo:
         gr.HTML(
@@ -224,6 +228,18 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                     hint_btn = gr.Button("I'm stuck: give me a hint", visible=False)
                     reveal_btn = gr.Button("Show the answer", visible=False)
                     next_btn = gr.Button("Continue", variant="primary", visible=False)
+                with gr.Row():
+                    listen_btn = gr.Button("Listen to the French", visible=False)
+                    mic = gr.Audio(
+                        sources=["microphone"],
+                        type="filepath",
+                        label="Speak your answer: tap, talk, stop",
+                        visible=False,
+                    )
+                listen_audio = gr.Audio(
+                    label="Listen", autoplay=True, visible=False, interactive=False
+                )
+                voice_note = gr.HTML()
                 learn_state = gr.State(None)
                 learn_outputs = [
                     learn_view,
@@ -335,6 +351,43 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                         tutor=tutor,
                     )
 
+                def voice_visibility(pid: str) -> tuple[Any, ...]:
+                    can_listen, can_speak = voice.features(pid)
+                    return (
+                        gr.update(visible=can_listen),
+                        gr.update(visible=can_speak, value=None),
+                        gr.update(visible=False, value=None),
+                        "",
+                    )
+
+                voice_outputs = [listen_btn, mic, listen_audio, voice_note]
+                loaders.append((voice_visibility, [profile], voice_outputs))
+
+                def do_listen(pid: str, st: LearnState) -> tuple[Any, ...]:
+                    if not st:
+                        return gr.update(), render.message("Start a lesson first.")
+                    r = voice.say(pid, st["lesson_id"], st["index"])
+                    if r.error or r.value is None:
+                        return gr.update(visible=False), render.error_html(r.error)  # type: ignore[arg-type]
+                    samples = np.frombuffer(r.value.samples, dtype=np.int16)
+                    return gr.update(value=(r.value.sample_rate, samples), visible=True), ""
+
+                listen_btn.click(do_listen, [profile, learn_state], [listen_audio, voice_note])
+
+                def do_understood(pid: str, path: str | None) -> tuple[Any, ...]:
+                    if not path:
+                        return gr.update(), "", None
+                    audio = Path(path).read_bytes()
+                    Path(path).unlink(missing_ok=True)  # recordings are not kept
+                    r = voice.understood(pid, audio)
+                    if r.error or r.value is None:
+                        return gr.update(), render.error_html(r.error), None  # type: ignore[arg-type]
+                    note = (
+                        f"I understood: \u00ab{r.value}\u00bb. Fix it if wrong, then press Check."
+                    )
+                    return r.value, render.message(note), None
+
+                mic.stop_recording(do_understood, [profile, mic], [answer, voice_note, mic])
                 start_btn.click(do_start, [profile, lesson_dd], learn_outputs)
                 check_fn = lambda pid, st, t: with_state(learn.submit, pid, st, t)  # noqa: E731
                 check_btn.click(check_fn, [profile, learn_state, answer], learn_outputs)

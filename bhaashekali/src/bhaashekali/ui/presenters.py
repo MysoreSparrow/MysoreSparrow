@@ -1,7 +1,9 @@
 """Presenters: decide what each screen shows. They call services directly and never hold or
 return an answer key; the teacher's sentence is held back until the learner has earned it."""
 
+import io
 import logging
+import wave
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -39,6 +41,7 @@ from bhaashekali.ui.views import (
     ReviewScreen,
     SettingsView,
     SourceCard,
+    SpokenAudio,
     StepView,
 )
 
@@ -264,6 +267,33 @@ class LibraryPresenter:
             return "Source deleted."
 
         return guarded(run)
+
+
+class VoicePresenter:
+    def __init__(self, services: Services) -> None:
+        self._s = services
+
+    def features(self, profile_id: str) -> tuple[bool, bool]:
+        """(listen, speak) for this profile; never raises."""
+        try:
+            return self._s.speech.features(profile_id)
+        except BhaasheKaliError:
+            return (False, False)
+
+    def say(self, profile_id: str, lesson_id: str, index: int) -> Result[SpokenAudio]:
+        def run() -> SpokenAudio:
+            speech = self._s.speech.say(profile_id, lesson_id, index)
+            with wave.open(io.BytesIO(speech.audio)) as wav:
+                if wav.getsampwidth() != 2 or wav.getnchannels() != 1:
+                    raise BhaasheKaliError(ErrorCode.OUTPUT_INVALID, "unexpected audio format")
+                return SpokenAudio(
+                    sample_rate=wav.getframerate(), samples=wav.readframes(wav.getnframes())
+                )
+
+        return guarded(run)
+
+    def understood(self, profile_id: str, audio: bytes) -> Result[str]:
+        return guarded(lambda: self._s.speech.listen(profile_id, audio))
 
 
 class LearnPresenter:

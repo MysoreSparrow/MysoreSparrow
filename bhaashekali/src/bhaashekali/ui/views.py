@@ -125,6 +125,13 @@ class DraftReviewView(_V):
     warning: str
 
 
+class SpokenAudio(_V):
+    """16-bit mono samples ready to play."""
+
+    sample_rate: int
+    samples: bytes
+
+
 class HubView(_V):
     name: str
     headline: str

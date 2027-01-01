@@ -37,7 +37,14 @@ every profile (a parent lock is a later step).
 - Backups: Render keeps daily snapshots of paid disks for a few days. A copy you control is a
   later step.
 
+## Voice (after the MVP is live)
+Get a Gemini key (aistudio.google.com/apikey, Create API key, copy it). In Render, Environment, add
+`BHK_GEMINI_API_KEY` and set `BHK_ENABLED_REMOTE_PROVIDERS` to `["runpod","gemini"]`,
+`BHK_MODELS__TTS_PROVIDER=gemini`, `BHK_MODELS__TTS_VOICE=Kore`, `BHK_MODELS__STT_PROVIDER=gemini`,
+`BHK_MODELS__STT_MODEL=gemini-2.5-flash`. Adults then get Listen and Speak on the Learn screen; the
+child profile never does. The browser asks for the microphone, which works because the site is https.
+
 ## Known limits of this MVP
 - One password for the whole household; no parent lock on the child profile yet.
-- No speaking or listening yet; no tutor faces yet.
+- Voice is checked against a fake Gemini only until a real key is tried.
 - Tests are written after the MVP.

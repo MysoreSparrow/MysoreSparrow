@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from bhaashekali.adapters.base import LessonBuilder, LLMProvider, STTProvider, TTSProvider
 from bhaashekali.adapters.fake import FakeLLM, FakeSTT, FakeTTS, FixtureLessonBuilder
+from bhaashekali.adapters.gemini import GeminiSTT, GeminiTTS
 from bhaashekali.adapters.llm_lesson_builder import LLMLessonBuilder
 from bhaashekali.adapters.ollama import OllamaLLM
 from bhaashekali.adapters.runpod import RunpodLLM
@@ -17,6 +18,7 @@ from bhaashekali.application.progress_service import ProgressService
 from bhaashekali.application.review_service import ReviewService
 from bhaashekali.application.session_service import SessionService
 from bhaashekali.application.source_service import SourceService
+from bhaashekali.application.speech_service import SpeechService
 from bhaashekali.config import Settings
 from bhaashekali.domain.errors import BhaasheKaliError, ErrorCode
 from bhaashekali.domain.ids import utc_now
@@ -49,16 +51,28 @@ class Services:
     reviews: ReviewService
     progress: ProgressService
     health: HealthService
+    speech: SpeechService
 
 
 def build_providers(settings: Settings) -> Providers:
     m = settings.models
     for kind, provider in (("stt", m.stt_provider), ("tts", m.tts_provider)):
-        if provider != "fake":
+        if provider not in ("fake", "gemini"):
             raise BhaasheKaliError(
                 ErrorCode.PROVIDER_NOT_CONFIGURED,
                 f"{kind} provider {provider!r} is selected but its adapter is not built yet",
             )
+    stt: STTProvider = FakeSTT()
+    tts: TTSProvider = FakeTTS()
+    gemini_key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else ""
+    if m.stt_provider == "gemini":
+        assert m.stt_model  # guaranteed by settings validation
+        stt = GeminiSTT(gemini_key, m.stt_model, settings.reliability.provider_timeout_seconds)
+    if m.tts_provider == "gemini":
+        assert m.tts_voice  # guaranteed by settings validation
+        tts = GeminiTTS(
+            gemini_key, m.tts_model, m.tts_voice, settings.reliability.provider_timeout_seconds
+        )
     llm: LLMProvider
     builder: LessonBuilder
     if m.llm_provider == "ollama":
@@ -77,7 +91,7 @@ def build_providers(settings: Settings) -> Providers:
         builder = LLMLessonBuilder(llm, repair_attempts=settings.reliability.output_repair_attempts)
     else:
         llm, builder = FakeLLM(), FixtureLessonBuilder()
-    return Providers(llm=llm, stt=FakeSTT(), tts=FakeTTS(), lesson_builder=builder)
+    return Providers(llm=llm, stt=stt, tts=tts, lesson_builder=builder)
 
 
 def open_database(settings: Settings) -> Database:
@@ -91,25 +105,29 @@ def build_services(
 ) -> Services:
     database = db or open_database(settings)
     providers = build_providers(settings)
+    lessons = LessonService(
+        database,
+        providers.lesson_builder,
+        settings.learning,
+        clock,
+        builder_is_remote=providers.llm.capabilities.execution == "remote",
+        needs_approval=settings.models.llm_provider != "fake",
+    )
     return Services(
         settings=settings,
         db=database,
         providers=providers,
         profiles=ProfileService(database, clock),
         sources=SourceService(database, settings.limits, clock),
-        lessons=LessonService(
-            database,
-            providers.lesson_builder,
-            settings.learning,
-            clock,
-            builder_is_remote=providers.llm.capabilities.execution == "remote",
-            needs_approval=settings.models.llm_provider != "fake",
-        ),
+        lessons=lessons,
         sessions=SessionService(database, clock),
         attempts=AttemptService(database, settings.limits, clock),
         reviews=ReviewService(database, settings.learning, settings.limits, clock),
         progress=ProgressService(database, clock),
         health=HealthService(database, settings),
+        speech=SpeechService(
+            database, lessons, providers.stt, providers.tts, settings.data_dir / "tts-cache", clock
+        ),
     )
 
 

@@ -17,7 +17,7 @@ from bhaashekali.domain.contracts import SupportLevel
 
 MAX_DEFAULT_AUDIO_EXPIRY_HOURS = 24
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
-KNOWN_REMOTE_PROVIDERS = frozenset({"runpod"})
+KNOWN_REMOTE_PROVIDERS = frozenset({"runpod", "gemini"})
 
 
 class PrivacyMode(StrEnum):
@@ -35,12 +35,14 @@ class ModelSettings(_Section):
     ollama_host: str = "http://127.0.0.1:11434"
     runpod_endpoint_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]{6,40}$")
     llm_timeout_seconds: float = Field(default=300.0, gt=0)
-    stt_provider: Literal["fake", "faster_whisper"] = "fake"
+    stt_provider: Literal["fake", "faster_whisper", "gemini"] = "fake"
     stt_model: str | None = None
     stt_device: Literal["cpu", "cuda", "auto"] = "cpu"
     stt_compute_type: str = "int8"
-    tts_provider: Literal["fake", "kokoro", "piper"] = "fake"
+    tts_provider: Literal["fake", "kokoro", "piper", "gemini"] = "fake"
     tts_voice: str | None = None
+    # Gemini speech (remote; adults only). Model names are settings because Google renames them.
+    tts_model: str = "gemini-2.5-flash-preview-tts"
 
     @model_validator(mode="after")
     def _real_providers_need_exact_ids(self) -> "ModelSettings":
@@ -137,6 +139,7 @@ class Settings(BaseSettings):
     runpod_api_key: SecretStr | None = None
     # Household login. Give either a plain password (easiest on a hosting dashboard; it is hashed
     # in memory at start) or a hash made with `python -m bhaashekali.auth`. Never committed.
+    gemini_api_key: SecretStr | None = None
     auth_password: SecretStr | None = None
     auth_password_hash: SecretStr | None = None
 
@@ -163,6 +166,13 @@ class Settings(BaseSettings):
             raise ValueError("auth_password must have at least 10 characters")
         if self.server.host not in LOOPBACK_HOSTS and not self.login_enabled:
             raise ValueError("a login password is required when the app is not loopback only")
+        if "gemini" in (self.models.stt_provider, self.models.tts_provider):
+            if self.privacy_mode is not PrivacyMode.HYBRID:
+                raise ValueError("gemini speech needs hybrid privacy mode")
+            if "gemini" not in self.enabled_remote_providers:
+                raise ValueError("gemini must be named in enabled_remote_providers")
+            if self.gemini_api_key is None or not self.gemini_api_key.get_secret_value().strip():
+                raise ValueError("gemini is selected but gemini_api_key is not set")
         unknown = set(self.enabled_remote_providers) - KNOWN_REMOTE_PROVIDERS
         if unknown:
             raise ValueError(f"unknown remote provider(s): {', '.join(sorted(unknown))}")

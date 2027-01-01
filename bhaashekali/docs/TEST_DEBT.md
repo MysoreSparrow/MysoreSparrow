@@ -22,3 +22,5 @@ Everything below is implemented, checked by throwaway walkthroughs and a browser
 | Container | Dockerfile never built (no Docker daemon in the build environment); the same locked install and run were checked by hand |
 
 | Tutor characters + UI polish | `tutors.svg` for every id and expression (aria-label present, unknown id gives empty string); tone to expression mapping; `render` escapes bubble text and keeps the answer key out of Learn/Review bubbles; `enter` class only on a fresh step; reduced-motion disables the animation; 44px tap targets and WCAG AA colours in the three moods. Checked once by throwaway Playwright screenshots on Linux Chromium (desktop, phone width); never on a real iPad |
+| Voice (Gemini) | adapters (wav wrapping, error mapping, key never in messages, silence never sent, NO_SPEECH), SpeechService (child refused before any request, text spoken is text shown, cache, size limits, nothing stored but the TTS cache), settings guards, Listen/Speak UI with a fake microphone; 40 checks + a browser walk against a fake Gemini only. **Never run against real Gemini**: model names, voice names and French/Kannada quality are unverified |
+

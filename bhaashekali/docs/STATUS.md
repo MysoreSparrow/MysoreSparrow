@@ -30,3 +30,11 @@
 - Lesson checks now also reject exact grading on a question about meaning and any answer step without a hint.
 - The Runpod adapter sends a tiny message first when the worker may have gone cold, retrying only on timeouts, so a cold start cannot lose the real request.
 - Not yet run against the real endpoint after these changes.- Real endpoint now runs Qwen2.5-14B-Instruct-AWQ: builds a lesson that passes the stricter rules (126.6 s cold, about 10 s per call warm). The 7B model did not. Answer keys still need an adult's check.
+
+## MVP build (1 Jan 2027)
+- Household login (one password; signed cookie; rate limit). Required when the app is not loopback only.
+- Dockerfile and `render.yaml` at the repo root; phone-friendly steps in `docs/runbooks/deploy-render.md`. Not deployed yet: the owner creates the Render account and pays.
+- First-run demo lesson no longer calls the model (it hung startup and failed on a bad key).
+- Original tutor characters and a polished UI (provisional names, see `docs/design/TUTORS.md`).
+- Voice: Listen (text to speech) and Speak (speech to text fills the answer box) for adult profiles, provider `gemini`, off until a key is set. Child profile: never. Checked against a fake Gemini only.
+- Real run through the screens on Runpod 14B: a new French text built an 11-step lesson in 121 s (cold), approved, played at phone width.

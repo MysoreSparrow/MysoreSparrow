@@ -6,6 +6,7 @@ uv sync
 uv run python -m bhaashekali            # run the app
 uv run python -m bhaashekali.doctor     # environment check
 uv run ruff format src && uv run ruff check src && uv run mypy src
+uv run --group dev pytest
 ```
 
 ## Rules that must not be broken
@@ -28,10 +29,11 @@ uv run ruff format src && uv run ruff check src && uv run mypy src
 - Ask before large downloads, spend, firewall/trust changes or deployment.
 - Never claim tests ran unless they ran. Never claim Windows or iPad results that were not seen.
 
-## Tests (owner, 1 Jan 2027)
-The pause is lifted **at the end of the current build**: until then verify by throwaway scripts,
-keep lint and types clean, and record untested areas in `docs/TEST_DEBT.md`. Then write lean kept
-tests for the rules above first.
+## Tests (pause lifted 1 Jan 2027)
+`uv run --group dev pytest` runs unit tests for the rules above and `tests/scenarios/`, broad
+end-to-end scripts (services, stand-in provider servers, login, voice) that use no network. Write
+a test with every change to those rules. Browser checks are still done by hand; see
+`docs/TEST_DEBT.md` for what is not yet covered.
 
 ## Standing approvals (owner, 1 Jan 2027)
 - Runpod testing up to 3 dollars in total without asking each time; stop and ask before more.

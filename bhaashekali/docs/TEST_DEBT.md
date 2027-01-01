@@ -21,3 +21,4 @@ Everything below is implemented, checked by throwaway walkthroughs and a browser
 | Startup demo lesson | first-run demo lesson is always built by the built-in builder and never calls the configured model; a broken key must not stop startup |
 | Container | Dockerfile never built (no Docker daemon in the build environment); the same locked install and run were checked by hand |
 
+| Tutor characters + UI polish | `tutors.svg` for every id and expression (aria-label present, unknown id gives empty string); tone to expression mapping; `render` escapes bubble text and keeps the answer key out of Learn/Review bubbles; `enter` class only on a fresh step; reduced-motion disables the animation; 44px tap targets and WCAG AA colours in the three moods. Checked once by throwaway Playwright screenshots on Linux Chromium (desktop, phone width); never on a real iPad |

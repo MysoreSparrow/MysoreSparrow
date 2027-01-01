@@ -2,7 +2,7 @@
 
 from html import escape
 
-from bhaashekali.ui import copy
+from bhaashekali.ui import copy, tutors
 from bhaashekali.ui.views import (
     DraftReviewView,
     ErrorView,
@@ -23,6 +23,23 @@ def e(text: str) -> str:
 
 def wrap(inner: str) -> str:
     return f'<div class="bk">{inner}</div>'
+
+
+def _say(
+    tutor: str | None, expression: str, inner: str, *, tone: str = "", fresh: bool = False
+) -> str:
+    """The tutor's face beside a speech bubble. `fresh` makes the face slide in from the side."""
+    face = tutors.svg(tutor or "", expression)
+    if not face:
+        return f'<div class="bubble {e(tone)}">{inner}</div>'
+    return (
+        f'<div class="tutor{" enter" if fresh else ""}"><div class="face">{face}</div>'
+        f'<div class="bubble {e(tone)}">{inner}</div></div>'
+    )
+
+
+def _feedback_text(headline: str, detail: str) -> str:
+    return f"<b>{e(headline)}</b>{e(detail)}"
 
 
 def message(text: str, tone: str = "uncertain") -> str:
@@ -54,6 +71,13 @@ def _help(items: tuple[HelpView, ...], *, open_: bool) -> str:
 
 def home_html(view: HubView) -> str:
     chips = "".join(f'<span class="chip">{e(c)}</span>' for c in view.chips)
+    avatar = tutors.svg(view.tutor)
+    chips += (
+        f'<span class="chip tutor-chip"><span class="mini">{avatar}</span>'
+        f"Tutor: {e(tutors.display_name(view.tutor))}</span>"
+        if avatar
+        else ""
+    )
     lessons = (
         "".join(
             f'<div class="card"><b>{e(item.title)}</b> <span class="chip">{e(item.status)}</span></div>'
@@ -133,9 +157,22 @@ def _bar(index: int, total: int, *, finished: bool) -> str:
     return f'<div class="bar">{cells}</div>'
 
 
-def _step(step: StepView) -> str:
+def _step(step: StepView, tutor: str | None) -> str:
     out = [f'<span class="chip">Step {step.position} of {step.total} · {e(step.kind)}</span>']
-    out.append(f"<h2>{e(step.prompt)}</h2>")
+    fb = step.feedback
+    if fb:
+        out.append(f"<h2>{e(step.prompt)}</h2>")
+        out.append(
+            _say(
+                tutor,
+                tutors.expression_for(fb.tone),
+                _feedback_text(fb.headline, fb.detail),
+                tone=fb.tone,
+            )
+        )
+    else:
+        fresh = not (step.hints_shown or step.revealed or step.answered)
+        out.append(_say(tutor, "neutral", f"<h2>{e(step.prompt)}</h2>", fresh=fresh))
     if step.context_text:
         out.append(f'<div class="fr">{e(step.context_text)}</div>')
     if step.explanation:
@@ -150,9 +187,6 @@ def _step(step: StepView) -> str:
     if step.hints_shown:
         items = "".join(f"<li>{e(h)}</li>" for h in step.hints_shown)
         out.append(f'<div class="help"><b>Hints so far</b><ol>{items}</ol></div>')
-    if step.feedback:
-        fb = step.feedback
-        out.append(f'<div class="fb {e(fb.tone)}"><b>{e(fb.headline)}</b>{e(fb.detail)}</div>')
     if step.reveal:
         r = step.reveal
         alt = (
@@ -172,14 +206,16 @@ def _step(step: StepView) -> str:
     return "".join(out)
 
 
-def learn_html(screen: LearnScreen | None) -> str:
+def learn_html(screen: LearnScreen | None, tutor: str | None = None) -> str:
     if screen is None:
-        return wrap('<h1>Learn</h1><p class="mute">Pick a lesson above and press Start.</p>')
+        hello = '<h2>Learn</h2><p class="mute">Pick a lesson above and press Start.</p>'
+        return wrap(_say(tutor, "neutral", hello))
     head = f'<p class="small mute">{e(screen.objective)}</p>'
     bar = _bar(screen.index, screen.total, finished=screen.finished)
     if screen.finished or screen.step is None:
-        return wrap(f"{head}{bar}<h2>{e(screen.summary or copy.LESSON_DONE)}</h2>")
-    return wrap(f"{head}{bar}{_step(screen.step)}")
+        done = f"<h2>{e(screen.summary or copy.LESSON_DONE)}</h2>"
+        return wrap(f"{head}{bar}{_say(tutor, 'encouraging', done, fresh=True)}")
+    return wrap(f"{head}{bar}{_step(screen.step, tutor)}")
 
 
 def review_html(
@@ -188,25 +224,36 @@ def review_html(
     note: str | None,
     revealed_answer: str | None,
     feedback: ReviewFeedback | None,
+    tutor: str | None = None,
 ) -> str:
     parts = ["<h1>Review</h1>"]
-    if note:
-        parts.append(f'<div class="card">{e(note)}</div>')
-    if prompt:
-        parts.append(f"<h2>{e(prompt)}</h2>")
+    if feedback:
+        if prompt:
+            parts.append(f"<h2>{e(prompt)}</h2>")
+        said = _say(
+            tutor,
+            tutors.expression_for(feedback.tone),
+            _feedback_text(feedback.headline, feedback.detail),
+            tone=feedback.tone,
+        )
+    elif prompt:
+        fresh = not revealed_answer
+        if note:
+            parts.append(f'<div class="card">{e(note)}</div>')
+        said = _say(tutor, "neutral", f"<h2>{e(prompt)}</h2>", fresh=fresh)
+    else:
+        said = _say(tutor, "neutral", e(note or ""), fresh=True) if note else ""
+    parts.append(said)
     if revealed_answer:
         parts.append(f'<div class="help"><b>Answer:</b> {e(revealed_answer)}</div>')
-    if feedback:
-        extra = ""
-        if feedback.model_answer:
-            alt = (
-                f"<br><span class='small'>Also fine: {e(' · '.join(feedback.alternatives))}</span>"
-                if feedback.alternatives
-                else ""
-            )
-            extra = f'<div class="help"><b>Model answer:</b> {e(feedback.model_answer)}{alt}</div>'
+    if feedback and feedback.model_answer:
+        alt = (
+            f"<br><span class='small'>Also fine: {e(' · '.join(feedback.alternatives))}</span>"
+            if feedback.alternatives
+            else ""
+        )
         parts.append(
-            f'<div class="fb {e(feedback.tone)}"><b>{e(feedback.headline)}</b>{e(feedback.detail)}</div>{extra}'
+            f'<div class="help"><b>Model answer:</b> {e(feedback.model_answer)}{alt}</div>'
         )
     return wrap("".join(parts))
 

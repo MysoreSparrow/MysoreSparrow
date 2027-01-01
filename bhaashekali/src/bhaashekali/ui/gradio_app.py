@@ -34,6 +34,11 @@ def _choices(services: Services) -> list[tuple[str, str]]:
 def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
     profiles = ensure_household(services)
     moods = {p.id: MOOD_BY_MODE[p.mode.value] for p in profiles}
+    tutor_ids = {p.id: p.tutor_character.value for p in profiles}
+
+    def tutor_of(pid: str) -> str | None:
+        return tutor_ids.get(pid)
+
     hub, library = HubPresenter(services), LibraryPresenter(services)
     learn, review = LearnPresenter(services), ReviewPresenter(services)
     progress, settings = ProgressPresenter(services), SettingsPresenter(services)
@@ -239,7 +244,7 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                     ]
                     return (
                         gr.update(choices=choices, value=choices[0][1] if choices else None),
-                        render.learn_html(None),
+                        render.learn_html(None, tutor_of(pid)),
                         gr.update(visible=False),
                         HIDE,
                         HIDE,
@@ -266,7 +271,11 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                 )
 
                 def draw(
-                    result: Result[LearnScreen], state: LearnState, *, clear: bool
+                    result: Result[LearnScreen],
+                    state: LearnState,
+                    *,
+                    clear: bool,
+                    tutor: str | None,
                 ) -> tuple[Any, ...]:
                     if result.error or result.value is None:
                         keep = gr.update()
@@ -281,7 +290,7 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                     step = screen.step
                     if screen.finished or step is None:
                         return (
-                            render.learn_html(screen),
+                            render.learn_html(screen, tutor),
                             gr.update(visible=False, value=""),
                             HIDE,
                             HIDE,
@@ -292,7 +301,7 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                     ask = step.requires_answer
                     done = step.answered
                     return (
-                        render.learn_html(screen),
+                        render.learn_html(screen, tutor),
                         gr.update(
                             visible=ask,
                             interactive=not done,
@@ -310,18 +319,20 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
 
                 def do_start(pid: str, lesson_id: str | None) -> tuple[Any, ...]:
                     if not lesson_id:
-                        return draw(learn.start(pid, ""), None, clear=True)
-                    return draw(learn.start(pid, lesson_id), None, clear=True)
+                        return draw(learn.start(pid, ""), None, clear=True, tutor=tutor_of(pid))
+                    return draw(learn.start(pid, lesson_id), None, clear=True, tutor=tutor_of(pid))
 
                 def with_state(
                     fn: Any, pid: str, st: LearnState, *extra: Any, clear: bool = False
                 ) -> tuple[Any, ...]:
+                    tutor = tutor_of(pid)
                     if not st:
-                        return draw(Result(), st, clear=clear)
+                        return draw(Result(), st, clear=clear, tutor=tutor)
                     return draw(
                         fn(pid, st["session_id"], st["lesson_id"], st["index"], *extra),
                         st,
                         clear=clear,
+                        tutor=tutor,
                     )
 
                 start_btn.click(do_start, [profile, lesson_dd], learn_outputs)
@@ -377,6 +388,7 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                 def rv_draw(
                     state: dict[str, Any] | None,
                     *,
+                    pid: str,
                     prompt: str | None,
                     note: str | None = None,
                     answer_shown: str | None = None,
@@ -384,7 +396,11 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                     mode: str,
                 ) -> tuple[Any, ...]:
                     html = render.review_html(
-                        prompt=prompt, note=note, revealed_answer=answer_shown, feedback=feedback
+                        prompt=prompt,
+                        note=note,
+                        revealed_answer=answer_shown,
+                        feedback=feedback,
+                        tutor=tutor_of(pid),
                     )
                     show = {
                         "ask": (True, True, True, False, False, False),
@@ -423,9 +439,9 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                         "skip": (base or {}).get("skip", []),
                     }
                     if s.item_id is None:
-                        return rv_draw(state, prompt=None, note=s.message, mode="idle")
+                        return rv_draw(state, pid=pid, prompt=None, note=s.message, mode="idle")
                     note = f"{s.remaining} to go." if s.remaining > 1 else None
-                    return rv_draw(state, prompt=s.prompt, note=note, mode="ask")
+                    return rv_draw(state, pid=pid, prompt=s.prompt, note=note, mode="ask")
 
                 def rv_start(pid: str) -> tuple[Any, ...]:
                     return rv_from_screen(pid, review.start(pid), None)
@@ -435,7 +451,7 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
 
                 def rv_check_fn(pid: str, st: dict[str, Any] | None, t: str) -> tuple[Any, ...]:
                     if not st or not st.get("item_id"):
-                        return rv_draw(st, prompt=None, mode="idle")
+                        return rv_draw(st, pid=pid, prompt=None, mode="idle")
                     result = review.submit(
                         pid,
                         st["session_id"],
@@ -454,6 +470,7 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                     st = {**st, "attempt_id": fb.attempt_id}
                     return rv_draw(
                         st,
+                        pid=pid,
                         prompt=prompt,
                         feedback=fb,
                         mode="marking" if fb.needs_self_assessment else "after",
@@ -461,20 +478,24 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
 
                 def rv_show_fn(pid: str, st: dict[str, Any] | None) -> tuple[Any, ...]:
                     if not st or not st.get("item_id"):
-                        return rv_draw(st, prompt=None, mode="idle")
+                        return rv_draw(st, pid=pid, prompt=None, mode="idle")
                     result = review.show_answer_first(pid, st["item_id"])
                     if result.error:
                         return (render.error_html(result.error), *(gr.update(),) * 6, st)
                     st = {**st, "revealed": True}
                     return rv_draw(
-                        st, prompt=rv_prompt(pid, st) or "", answer_shown=result.value, mode="ask"
+                        st,
+                        pid=pid,
+                        prompt=rv_prompt(pid, st) or "",
+                        answer_shown=result.value,
+                        mode="ask",
                     )
 
                 def rv_resolve(
                     pid: str, st: dict[str, Any] | None, recalled: bool
                 ) -> tuple[Any, ...]:
                     if not st or not st.get("attempt_id"):
-                        return rv_draw(st, prompt=None, mode="idle")
+                        return rv_draw(st, pid=pid, prompt=None, mode="idle")
                     result = review.resolve(pid, st["attempt_id"], recalled=recalled)
                     if result.error or result.value is None:
                         return (
@@ -482,11 +503,11 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                             *(gr.update(),) * 6,
                             st,
                         )
-                    return rv_draw(st, prompt=None, feedback=result.value, mode="after")
+                    return rv_draw(st, pid=pid, prompt=None, feedback=result.value, mode="after")
 
                 def rv_next_fn(pid: str, st: dict[str, Any] | None) -> tuple[Any, ...]:
                     if not st:
-                        return rv_draw(st, prompt=None, mode="idle")
+                        return rv_draw(st, pid=pid, prompt=None, mode="idle")
                     skip = [*st.get("skip", []), st["item_id"]]
                     base = {**st, "skip": skip}
                     return rv_from_screen(
@@ -507,9 +528,13 @@ def build_ui(services: Services) -> tuple[gr.Blocks, dict[str, str]]:
                 )
                 rv_next.click(rv_next_fn, [profile, review_state], rv_outputs)
 
-                def reset_review(_pid: str) -> tuple[Any, ...]:
+                def reset_review(pid: str) -> tuple[Any, ...]:
                     return rv_draw(
-                        None, prompt=None, note="Press the button to begin.", mode="idle"
+                        None,
+                        pid=pid,
+                        prompt=None,
+                        note="Press the button to begin.",
+                        mode="idle",
                     )
 
                 loaders.append((reset_review, [profile], rv_outputs))

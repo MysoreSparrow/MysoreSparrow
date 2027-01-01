@@ -130,6 +130,7 @@ class HubView(_V):
     headline: str
     sub: str
     chips: tuple[str, ...]
+    tutor: str  # stored tutor id; the screen draws the face
     due_count: int
     lessons: tuple[LessonCard, ...]
     note: str | None

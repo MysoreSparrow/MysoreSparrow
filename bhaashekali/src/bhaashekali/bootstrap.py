@@ -119,7 +119,9 @@ DEMO_TITLE = "Appointments (demo lesson)"
 def ensure_demo_content(services: Services, profile: LearnerProfile) -> None:
     """Give a profile one prepared demo lesson if it has no sources yet.
 
-    Illustrative fixture content for trying the app, installed by the household.
+    Illustrative fixture content for trying the app, installed by the household. It is always
+    built by the built-in builder, never by the configured model: starting the app must not call
+    a cloud service, and a prepared lesson needs no adult approval.
     """
     from bhaashekali.adapters.fake.lesson_builder import FIXTURE_TEXT
 
@@ -135,7 +137,8 @@ def ensure_demo_content(services: Services, profile: LearnerProfile) -> None:
         ),
     )
     services.sources.confirm(profile.id, source.id)
-    services.lessons.build(profile.id, source.id)
+    prepared = LessonService(services.db, FixtureLessonBuilder(), services.settings.learning)
+    prepared.build(profile.id, source.id)
 
 
 DEFAULT_HOUSEHOLD = (

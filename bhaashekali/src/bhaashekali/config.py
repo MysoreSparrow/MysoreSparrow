@@ -108,6 +108,8 @@ class ServerSettings(_Section):
     host: str = "127.0.0.1"
     port: int = Field(default=7860, ge=1, le=65535)
     allow_lan_bind: bool = False
+    # True only behind a trusted platform proxy that terminates HTTPS (it sets X-Forwarded-*).
+    trust_proxy: bool = False
 
     @model_validator(mode="after")
     def _non_loopback_needs_opt_in(self) -> "ServerSettings":
@@ -133,6 +135,10 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     # Secret: read from BHK_RUNPOD_API_KEY or .env, never stored in code or printed.
     runpod_api_key: SecretStr | None = None
+    # Household login. Give either a plain password (easiest on a hosting dashboard; it is hashed
+    # in memory at start) or a hash made with `python -m bhaashekali.auth`. Never committed.
+    auth_password: SecretStr | None = None
+    auth_password_hash: SecretStr | None = None
 
     server: ServerSettings = ServerSettings()
     models: ModelSettings = ModelSettings()
@@ -140,6 +146,10 @@ class Settings(BaseSettings):
     learning: LearningSettings = LearningSettings()
     reliability: ReliabilitySettings = ReliabilitySettings()
     retention: RetentionSettings = RetentionSettings()
+
+    @property
+    def login_enabled(self) -> bool:
+        return self.auth_password is not None or self.auth_password_hash is not None
 
     @model_validator(mode="after")
     def _local_mode_has_no_remote_providers(self) -> "Settings":
@@ -149,6 +159,10 @@ class Settings(BaseSettings):
             host = urlsplit(self.models.ollama_host).hostname or ""
             if host not in LOOPBACK_HOSTS:
                 raise ValueError("local privacy mode needs Ollama on this computer (loopback)")
+        if self.auth_password is not None and len(self.auth_password.get_secret_value()) < 10:
+            raise ValueError("auth_password must have at least 10 characters")
+        if self.server.host not in LOOPBACK_HOSTS and not self.login_enabled:
+            raise ValueError("a login password is required when the app is not loopback only")
         unknown = set(self.enabled_remote_providers) - KNOWN_REMOTE_PROVIDERS
         if unknown:
             raise ValueError(f"unknown remote provider(s): {', '.join(sorted(unknown))}")

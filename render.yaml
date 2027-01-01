@@ -1,0 +1,29 @@
+# Render Blueprint for the BhaasheKali MVP. Secrets are typed in the Render dashboard, never here.
+services:
+  - type: web
+    name: bhaashekali
+    runtime: docker
+    dockerfilePath: ./bhaashekali/Dockerfile
+    dockerContext: ./bhaashekali
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /health/live
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: BHK_AUTH_PASSWORD # the household password, at least 10 characters
+        sync: false
+      - key: BHK_RUNPOD_API_KEY # a restricted Runpod key, see docs/runbooks/deploy-render.md
+        sync: false
+      - key: BHK_PRIVACY_MODE
+        value: hybrid
+      - key: BHK_ENABLED_REMOTE_PROVIDERS
+        value: '["runpod"]'
+      - key: BHK_MODELS__LLM_PROVIDER
+        value: runpod
+      - key: BHK_MODELS__LLM_MODEL
+        value: Qwen/Qwen2.5-14B-Instruct-AWQ
+      - key: BHK_MODELS__RUNPOD_ENDPOINT_ID
+        value: gj4hqesc41vaos
